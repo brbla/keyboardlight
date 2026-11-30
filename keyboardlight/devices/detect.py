@@ -15,7 +15,7 @@ _RANK = {'usb': 0, '2.4g': 1, 'bt': 2}
 
 
 def connected() -> dict[str, str]:
-    """{'odyssey': 'usb'|'2.4g'|'bt', 'aula': 'usb'} for keyboards that are present right now."""
+    """{'odyssey': 'usb'|'2.4g'|'bt', 'aula': 'usb', 'keychron': 'usb'} for keyboards that are present right now."""
     found: dict[str, str] = {}
     for p in glob.glob('/sys/class/hidraw/hidraw*'):
         try:
@@ -25,4 +25,11 @@ def connected() -> dict[str, str]:
         for kind, sig, how in _SIGNATURES:
             if sig in ue and (kind not in found or _RANK[how] < _RANK[found[kind]]):
                 found[kind] = how
+    try:                                   # Keychron: any model / connection with the VIA raw-HID interface
+        from keyboardlight.devices.keychron import candidates
+        kc = candidates()
+        if kc:
+            found['keychron'] = kc[0][2]
+    except OSError:
+        pass
     return found

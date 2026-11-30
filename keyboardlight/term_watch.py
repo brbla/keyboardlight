@@ -1,0 +1,292 @@
+"""Terminal question highlighter: runs a command in a pseudo-terminal, passes everything through unchanged and,
+when the program waits for an answer like "[Y/n]", "[A/n]", "(yes/no)" or a sudo password, lights the answer
+keys on a Keychron keyboard with the KeyBoardLight firmware: agree = bright green, disagree = bright red, the
+default answer blinks together with Enter, the rest of the keyboard is dimmed to 20 %. Pressing any key ends it
+and the keyboard returns to its own lighting (the highlight lives only in the keyboard's RAM).
+
+Only the program's OUTPUT is inspected – keystrokes are forwarded, never stored or logged.
+
+Usage:  keyboardlight --watch -- pacman -Syu
+"""
+from __future__ import annotations
+
+import errno
+import fcntl
+import os
+import pty
+import re
+import select
+import signal
+import struct
+import sys
+import termios
+import time
+import tty
+
+GREEN = (85, 255, 255)
+RED = (0, 255, 255)
+BLUE = (160, 255, 255)
+YELLOW = (43, 255, 255)
+YES_LETTERS = set('yYaAjJoOsS')          # yes / ano / ja / oui / sí
+NO_LETTERS = set('nN')
+ANSI = re.compile(r'\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07]*(\x07|\x1b\\)|\x1b[@-Z\\-_]')
+REFRESH_S = 20.0                          # the keyboard forgets the highlight after 25.5 s – keep refreshing
+IDLE_S = 0.15                             # output must pause this long before we look for a question
+
+# (regex on the last line, kind) – first match wins
+PATTERNS = [
+    (re.compile(r'\(\s*yes\s*/\s*no(?:\s*/\s*\[fingerprint\])?\s*\)\s*\??\s*:?\s*$', re.I), 'yesno'),
+    (re.compile(r'\[\s*([A-Za-z])\s*/\s*([A-Za-z])\s*\]\s*\??\s*:?\s*$'), 'letters'),
+    (re.compile(r'\(\s*([A-Za-z])\s*/\s*([A-Za-z])\s*\)\s*\??\s*:?\s*$'), 'letters'),
+    (re.compile(r'(\[sudo\][^\n]*|\b(password|heslo)\b[^\n]*):\s*$', re.I), 'password'),
+]
+
+
+def detect(tail: str):
+    """None or (kind, [(letter, role)]) for the last line of program output; role = 'yes' / 'no' / 'other',
+    upper-case letter = default answer."""
+    line = ANSI.sub('', tail).replace('\r', '\n').rstrip('\n').split('\n')[-1]
+    for rx, kind in PATTERNS:
+        m = rx.search(line)
+        if not m:
+            continue
+        if kind == 'yesno':
+            return kind, [('y', 'yes'), ('n', 'no')]
+        if kind == 'password':
+            return kind, []
+        letters = []
+        for ch in m.groups():
+            role = 'yes' if ch in YES_LETTERS else 'no' if ch in NO_LETTERS else 'other'
+            letters.append((ch, role))
+        return kind, letters
+    return None
+
+
+class Highlighter:
+    """Talks to the keyboard only while a question is shown; silently does nothing without a suitable one."""
+
+    def __init__(self):
+        self.dev = None
+        self.led_of_hid: dict[int, int] = {}
+        self.char_hid: dict[str, int] = {}
+        self.active = False
+        self.last = 0.0
+        self.leds: list[tuple[list[int], tuple, bool]] = []
+
+    def _open(self) -> bool:
+        if self.dev:
+            return True
+        try:
+            from keyboardlight.devices import keychron_layout as L
+            from keyboardlight.devices.keychron import Keychron
+            dev = Keychron()
+            if not dev.kbl_info():
+                dev.close()
+                return False
+            km = dev.read_keymap()
+            layer = dev.default_layer()
+            self.led_of_hid = {}
+            for led, (r, c) in L.MATRIX_OF_LED.items():
+                kc = km[layer][r][c]
+                if kc < 0x100:
+                    self.led_of_hid.setdefault(kc, led)
+            self.char_hid = self._char_table()
+            self.dev = dev
+            return True
+        except Exception:      # no keyboard / no access / stock firmware – the command must still work
+            return False
+
+    @staticmethod
+    def _char_table() -> dict[str, int]:
+        try:
+            from keyboardlight.devices.odyssey_macros import layout_table, system_layout
+            return {ch: code for ch, (code, _mods) in layout_table(system_layout()).items()}
+        except Exception:
+            return {chr(ord('a') + i): 0x04 + i for i in range(26)}
+
+    def show(self, kind: str, letters):
+        if not self._open():
+            return
+        self.leds = []
+        enter = [led for led in (self.led_of_hid.get(0x28), self.led_of_hid.get(0x58)) if led is not None]
+        default_role = None
+        for ch, role in letters:
+            led = self.led_of_hid.get(self.char_hid.get(ch.lower(), -1))
+            if led is None:
+                continue
+            is_default = ch.isupper() and len(letters) > 1
+            if is_default:
+                default_role = role
+            colour = GREEN if role == 'yes' else RED if role == 'no' else YELLOW
+            self.leds.append(([led], colour, is_default))
+        if kind == 'password':
+            self.leds.append((enter, BLUE, False))
+        elif default_role:
+            self.leds.append((enter, GREEN if default_role == 'yes' else RED if default_role == 'no' else YELLOW, True))
+        if not self.leds:
+            return
+        self._send()
+        self.active = True
+
+    def _send(self):
+        try:
+            first = True
+            for leds, colour, blink in self.leds:
+                flags = (0 if first else 1) | (2 if blink else 0) | 4
+                self.dev._kc(0xB0, 0x09, flags, *colour, 255, len(leds), *leds)
+                first = False
+            self.last = time.monotonic()
+        except Exception:
+            self.close()
+
+    def refresh(self):
+        if self.active and time.monotonic() - self.last > REFRESH_S:
+            self._send()
+
+    def clear(self):
+        if self.active and self.dev:
+            try:
+                self.dev.overlay_clear()
+            except Exception:
+                pass
+        self.active = False
+
+    def close(self):
+        self.clear()
+        if self.dev:
+            try:
+                self.dev.close()
+            except Exception:
+                pass
+        self.dev = None
+
+
+def _copy_winsize(src: int, dst: int):
+    try:
+        fcntl.ioctl(dst, termios.TIOCSWINSZ, fcntl.ioctl(src, termios.TIOCGWINSZ, b'\0' * 8))
+    except OSError:
+        pass
+
+
+def run(argv: list[str]) -> int:
+    if not argv:
+        print('usage: keyboardlight --watch -- COMMAND [ARGS…]', file=sys.stderr)
+        return 2
+    if not sys.stdin.isatty() or not sys.stdout.isatty():
+        os.execvp(argv[0], argv)              # not interactive: nothing to highlight
+    pid, master = pty.fork()
+    if pid == 0:
+        try:
+            os.execvp(argv[0], argv)
+        except OSError as e:
+            sys.stderr.write(f'{argv[0]}: {e.strerror}\n')
+            os._exit(127)
+    stdin, stdout = sys.stdin.fileno(), sys.stdout.fileno()
+    _copy_winsize(stdin, master)
+    signal.signal(signal.SIGWINCH, lambda *_a: _copy_winsize(stdin, master))
+    saved = termios.tcgetattr(stdin)
+    hl = Highlighter()
+    tail = ''
+    last_out = time.monotonic()
+    checked = True
+    try:
+        tty.setraw(stdin)
+        while True:
+            try:
+                r, _w, _x = select.select([master, stdin], [], [], 0.05)
+            except InterruptedError:
+                continue
+            if master in r:
+                try:
+                    data = os.read(master, 65536)
+                except OSError as e:
+                    if e.errno == errno.EIO:
+                        break
+                    raise
+                if not data:
+                    break
+                os.write(stdout, data)
+                tail = (tail + data.decode('utf-8', 'replace'))[-400:]
+                last_out, checked = time.monotonic(), False
+                hl.clear()                    # program moved on
+            if stdin in r:
+                data = os.read(stdin, 1024)
+                if not data:
+                    break
+                hl.clear()                    # user is answering
+                tail = ''
+                os.write(master, data)
+            if not checked and time.monotonic() - last_out > IDLE_S:
+                checked = True
+                found = detect(tail)
+                if found:
+                    hl.show(*found)
+            hl.refresh()
+    finally:
+        termios.tcsetattr(stdin, termios.TCSAFLUSH, saved)
+        hl.close()
+    _pid, status = os.waitpid(pid, 0)
+    return os.waitstatus_to_exitcode(status)
+
+
+# ---------------------------------------------------------------- shell integration
+WRAPPED = ['pacman', 'paru', 'yay', 'sudo', 'apt', 'dnf', 'zypper', 'brew']
+FISH_FILE = os.path.expanduser('~/.config/fish/conf.d/keyboardlight-watch.fish')
+SH_FILE = os.path.expanduser('~/.config/keyboardlight/watch.sh')
+MARK = '# keyboardlight terminal highlighter'
+
+
+def _launcher() -> str:
+    import shutil
+    pkg = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if shutil.which('keyboardlight') and pkg.startswith('/usr'):
+        return 'keyboardlight'
+    return f'env PYTHONPATH={pkg} python3 -m keyboardlight'
+
+
+def install_shell() -> list[str]:
+    """Write fish conf.d + a sourceable sh/zsh/bash file; add one line to ~/.zshrc / ~/.bashrc if they exist."""
+    launch = _launcher()
+    done = []
+    os.makedirs(os.path.dirname(FISH_FILE), exist_ok=True)
+    with open(FISH_FILE, 'w') as f:
+        f.write(f'{MARK} – remove this file to turn it off\n')
+        for cmd in WRAPPED:
+            f.write(f'function {cmd} --wraps {cmd}\n    {launch} --watch -- {cmd} $argv\nend\n')
+    done.append(FISH_FILE)
+    os.makedirs(os.path.dirname(SH_FILE), exist_ok=True)
+    with open(SH_FILE, 'w') as f:
+        f.write(f'{MARK}\n')
+        for cmd in WRAPPED:
+            f.write(f'{cmd}() {{ {launch} --watch -- {cmd} "$@"; }}\n')
+    done.append(SH_FILE)
+    for rc in ('~/.zshrc', '~/.bashrc'):
+        rc = os.path.expanduser(rc)
+        if os.path.exists(rc) and MARK not in open(rc).read():
+            with open(rc, 'a') as f:
+                f.write(f'\n{MARK}\n[ -f {SH_FILE} ] && . {SH_FILE}\n')
+            done.append(rc)
+    return done
+
+
+def uninstall_shell() -> list[str]:
+    done = []
+    for path in (FISH_FILE, SH_FILE):
+        if os.path.exists(path):
+            os.remove(path)
+            done.append(path)
+    for rc in ('~/.zshrc', '~/.bashrc'):
+        rc = os.path.expanduser(rc)
+        if os.path.exists(rc):
+            lines = open(rc).read().split('\n')
+            keep = [ln for i, ln in enumerate(lines)
+                    if ln != MARK and not (i > 0 and lines[i - 1] == MARK and SH_FILE in ln)]
+            if keep != lines:
+                with open(rc, 'w') as f:
+                    f.write('\n'.join(keep))
+                done.append(rc)
+    return done
+
+
+def is_installed() -> bool:
+    return os.path.exists(FISH_FILE) or os.path.exists(SH_FILE)

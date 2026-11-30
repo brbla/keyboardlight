@@ -13,6 +13,7 @@ from PyQt6.QtWidgets import (QAbstractItemView, QCheckBox, QColorDialog, QComboB
 from keyboardlight.devices import aula_layout as L
 from keyboardlight.devices.odyssey_layout import HID_NAMES, PRESET_COLORS
 from keyboardlight.devices.aula import BACKUP_DIR, Aula, AulaError, full_backup, restore
+from keyboardlight.gui.color_zones import ColorZonesPanel
 from keyboardlight.gui.keyboard_widget import KeyboardWidget
 from keyboardlight.gui.widgets import nav_only
 from keyboardlight.i18n import _
@@ -118,7 +119,7 @@ class AulaPage(QWidget):
         self.custom_box = QFrame()
         cb = QGridLayout(self.custom_box)
         cb.setContentsMargins(0, 0, 0, 0)
-        cb.addWidget(QLabel(_('Klikni na klávesy (Ctrl = přidat/odebrat, tažením malování), pak vyber barvu:'),
+        cb.addWidget(QLabel(_('Klikni na klávesu nebo táhni obdélník (Ctrl/Shift = přidat k výběru), pak vyber barvu:'),
                             objectName='hint', wordWrap=True), 0, 0, 1, 7)
         for i, col in enumerate(PRESET_COLORS):
             b = QPushButton(objectName='swatch')
@@ -139,6 +140,9 @@ class AulaPage(QWidget):
         self.key_bright.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.key_bright.valueChanged.connect(self._key_brightness)
         cb.addWidget(self.key_bright, 4, 2, 1, 5)
+        self.zones = ColorZonesPanel('aula', self.kbd, self._paint,
+                                     lambda slot: QColor(*self._key_rgb(slot)) if any(self._key_rgb(slot)) else None)
+        cb.addWidget(self.zones, 5, 0, 1, 7)
         g.addWidget(self.custom_box, 1, 2, 4, 1)
         self.kbd.selectionChanged.connect(self._color_selection)
         nav_only(self.effect_cb)
@@ -215,6 +219,8 @@ class AulaPage(QWidget):
             self.colors[slot * 3:slot * 3 + 3] = bytes(round(x * k) for x in (c.red(), c.green(), c.blue()))
             self._hues[slot] = (c.red(), c.green(), c.blue())
         self._colors_changed()
+        if hasattr(self, 'zones'):
+            self.zones.note_paint(c)
 
     _hues: dict = {}
 

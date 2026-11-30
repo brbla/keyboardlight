@@ -18,6 +18,7 @@ class Key:
     y: float
     w: float = 1.0
     round: bool = False
+    h: float = 1.0      # height in key units (numpad Enter / + on full-size boards)
 
 
 def _row(y, items, x0=0.0):

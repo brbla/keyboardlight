@@ -22,9 +22,11 @@ from keyboardlight.devices import odyssey_macros
 from keyboardlight.devices.odyssey_layout import (DIRECTION_LABELS, EDGE_MODES, EFFECT_OFF, FIXED_COLORS, NO_SPEED,
                                                   WITH_DIRECTION, macro_entry)
 from keyboardlight.devices.odyssey_macros import MODES
+from keyboardlight.gui.color_zones import ColorZonesPanel
 from keyboardlight.gui.keyboard_widget import KeyboardWidget
 from keyboardlight.gui.macro_page import MacroPage
 from keyboardlight.gui.aula_page import AulaPage
+from keyboardlight.gui.keychron_page import KeychronPage
 from keyboardlight.gui.widgets import nav_only, stepped
 from keyboardlight.devices import aula as aula_dev
 from keyboardlight.devices import detect
@@ -99,6 +101,7 @@ class MainWindow(QMainWindow):
         self.device_cb = QComboBox()
         self.device_cb.addItem('Yenkee Odyssey', 'odyssey')
         self.device_cb.addItem('AULA WIN68 HE', 'aula')
+        self.device_cb.addItem('Keychron K10 HE', 'keychron')
         self.device_cb.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         sl.addWidget(self.device_cb)
         self.dev_label = QLabel('Odyssey', objectName='title', wordWrap=True)
@@ -117,6 +120,14 @@ class MainWindow(QMainWindow):
             b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             self.nav.addButton(b, i)
             sl.addWidget(b)
+            if i == 4:
+                # Keychron sections (ids 10..) sit right below the AULA settings button
+                for j, (_key, title) in enumerate(KeychronPage.SECTIONS):
+                    kb = QPushButton(title, objectName='nav', checkable=True)
+                    kb.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+                    kb.setVisible(False)
+                    self.nav.addButton(kb, 10 + j)
+                    sl.addWidget(kb)
         sl.addStretch()
         self.profiles_title = QLabel(_('Profily'), objectName='title')
         sl.addWidget(self.profiles_title)
@@ -153,6 +164,8 @@ class MainWindow(QMainWindow):
         self.content_stack.addWidget(ody)
         self.aula_page = AulaPage(lambda m: self.statusBar().showMessage(m, 5000))
         self.content_stack.addWidget(self.aula_page)
+        self.keychron_page = KeychronPage(lambda m: self.statusBar().showMessage(m, 5000))
+        self.content_stack.addWidget(self.keychron_page)
         lay.addWidget(self.content_stack, 1)
 
         self.pages.addWidget(self._build_lighting())
@@ -169,6 +182,8 @@ class MainWindow(QMainWindow):
         self._update_device_list()
         if 'odyssey' not in self._present and 'aula' in self._present:
             self.device_cb.setCurrentIndex(1)
+        elif 'odyssey' not in self._present and 'keychron' in self._present:
+            self.device_cb.setCurrentIndex(2)
         else:
             self._set_device('odyssey')
         self._hotplug_timer = QTimer(self, interval=2000, timeout=self._check_hotplug)
@@ -218,7 +233,7 @@ class MainWindow(QMainWindow):
         self._update_battery()
 
     def _poll_lighting(self):
-        if (not self.dev or not self.light or self._aula_mode() or self._loading or self._write_timer.isActive()
+        if (not self.dev or not self.light or not self._odyssey_mode() or self._loading or self._write_timer.isActive()
                 or not self.isVisible()):
             return
         try:
@@ -281,6 +296,9 @@ class MainWindow(QMainWindow):
     # ================================================================ profiles
     def _aula_mode(self) -> bool:
         return hasattr(self, 'device_cb') and self.device_cb.currentData() == 'aula'
+
+    def _odyssey_mode(self) -> bool:
+        return not hasattr(self, 'device_cb') or self.device_cb.currentData() == 'odyssey'
 
     def _refresh_profiles(self, select: str | None = None):
         cur = select or self.profile_cb.currentData()
@@ -468,12 +486,13 @@ class MainWindow(QMainWindow):
 
     # ================================================================ pages
     _HOW = {'usb': 'kabelem (USB)', '2.4g': 'bezdrátově (2,4 GHz)', 'bt': 'přes Bluetooth'}
+    NAMES = {'odyssey': 'Yenkee Odyssey', 'aula': 'AULA WIN68 HE', 'keychron': 'Keychron K10 HE'}
 
     def _update_device_list(self):
         model = self.device_cb.model()
         for i in range(self.device_cb.count()):
             kind = self.device_cb.itemData(i)
-            name = 'Yenkee Odyssey' if kind == 'odyssey' else 'AULA WIN68 HE'
+            name = self.NAMES[kind]
             how = self._present.get(kind)
             self.device_cb.setItemText(i, f'{name}  ●' if how else f'{name}  ○')
             self.device_cb.setItemData(i, _(self._HOW[how]) if how else _('nepřipojeno'), Qt.ItemDataRole.ToolTipRole)
@@ -488,43 +507,65 @@ class MainWindow(QMainWindow):
         before, self._present = self._present, now
         self._update_device_list()
         cur = self.device_cb.currentData()
-        other = 'aula' if cur == 'odyssey' else 'odyssey'
-        names = {'odyssey': 'Yenkee Odyssey', 'aula': 'AULA WIN68 HE'}
+        names = self.NAMES
+        others = [k for k in names if k != cur]
+        appeared = [k for k in others if k in now and k not in before]
         if cur in now and before.get(cur) != now.get(cur):
             self._set_device(cur)                       # current keyboard re-plugged / changed connection
             self.statusBar().showMessage(_('{name} připojena – nastavení načteno').format(name=names[cur]), 5000)
-        elif cur not in now and other in now:
+        elif cur not in now and any(k in now for k in others):
+            other = next(k for k in others if k in now)
             self.device_cb.setCurrentIndex(self.device_cb.findData(other))   # switch to the one that is there
             self.statusBar().showMessage(_('{name} připojena – přepnuto na ni').format(name=names[other]), 5000)
         elif cur not in now:
             self._set_device(cur)                       # shows “not connected”
             self.statusBar().showMessage(_('{name} odpojena').format(name=names[cur]), 5000)
-        elif other in now and other not in before:
-            self.statusBar().showMessage(_('Připojena i {name} – přepnete vlevo nahoře').format(name=names[other]),
+        elif appeared:
+            self.statusBar().showMessage(_('Připojena i {name} – přepnete vlevo nahoře').format(name=names[appeared[0]]),
                                          8000)
 
     def _set_device(self, kind: str):
-        aula = kind == 'aula'
+        paged = kind in ('aula', 'keychron')          # keyboards with their own settings page
+        self._update_other_page(kind)
         for i in (0, 1, 2):
-            self.nav.button(i).setVisible(not aula)
-        self.nav.button(4).setVisible(aula)
-        self.battery_label.setVisible(not aula)
+            self.nav.button(i).setVisible(not paged)
+        self.nav.button(4).setVisible(kind == 'aula')
+        for j in range(len(KeychronPage.SECTIONS)):
+            self.nav.button(10 + j).setVisible(kind == 'keychron')
+        self.battery_label.setVisible(not paged)
+        for wdg in (self.profiles_title, self.profile_cb, self.profile_load_btn, self.profile_save_btn,
+                    self.profile_del_btn):
+            wdg.setVisible(kind != 'keychron')        # Keychron: modes live in the keyboard (page "Režimy")
         self._refresh_profiles()
         if hasattr(self, '_present'):
             self._update_device_list()
-        if aula:
-            ok = self.aula_page.connect_device()
+        if kind != 'keychron' and self.keychron_page.dev:
+            self.keychron_page.close_device()
+        if paged:
+            page = self.aula_page if kind == 'aula' else self.keychron_page
+            ok = page.connect_device()
             if ok:
                 self.statusBar().showMessage(_('Připojeno – nastavení načteno z klávesnice'), 4000)
-            self.dev_label.setText('AULA WIN68 HE\n' + (_('kabelem (USB)') if ok else _('– nepřipojeno –')))
-            self.nav.button(4).setChecked(True)
-            self._switch_page(4)
+            how = self._present.get(kind, 'usb') if hasattr(self, '_present') else 'usb'
+            self.dev_label.setText(self.NAMES[kind] + '\n' + (_(self._HOW[how]) if ok else _('– nepřipojeno –')))
+            if kind == 'keychron':
+                keys = [k for k, _t in KeychronPage.SECTIONS]
+                self.nav.button(10 + keys.index('he')).setVisible(getattr(page, 'has_he', False))
+                self.nav.button(10).setChecked(True)
+                self._switch_page(10)
+            else:
+                self.nav.button(4).setChecked(True)
+                self._switch_page(4)
         else:
             self.connect_device()
             self.nav.button(0).setChecked(True)
             self._switch_page(0)
 
     def _switch_page(self, i):
+        if i >= 10:                                    # Keychron sections
+            self.content_stack.setCurrentIndex(2)
+            self.keychron_page.show_section(KeychronPage.SECTIONS[i - 10][0])
+            return
         if i == 4:
             self.content_stack.setCurrentIndex(1)
             return
@@ -541,12 +582,12 @@ class MainWindow(QMainWindow):
         else:
             n = len(self.kbd.selected)
             self.sel_label.setText(_('Vybráno kláves: {n}').format(n=n) if n else
-                                   _('Klikni na klávesy (Ctrl = přidat/odebrat, tažením malování)'))
+                                   _('Klikni na klávesu nebo táhni obdélník (Ctrl/Shift = přidat k výběru)'))
             self._sync_intensity_slider()
 
     def _animating(self) -> bool:
         return (hasattr(self, 'animate') and self.animate.isChecked() and self.pages.currentIndex() == 0
-                and bool(self.light) and not self._aula_mode())
+                and bool(self.light) and self._odyssey_mode())
 
     def _anim_tick(self):
         if not self._animating():
@@ -581,7 +622,7 @@ class MainWindow(QMainWindow):
         page = self.pages.currentIndex()
         self.kbd.colors, self.kbd.labels, self.kbd.marked = {}, {}, set()
         self.kbd.edge_colors = None
-        if page == 0 and self.light and hasattr(self, 'edge_cb') and not self._aula_mode():
+        if page == 0 and self.light and hasattr(self, 'edge_cb') and self._odyssey_mode():
             from keyboardlight.gui.effect_preview import edge_frame
             self.kbd.edge_colors = edge_frame(self.edge_cb.currentData(), 0.0, self.light.brightness, self.light.speed)
         if self._animating():
@@ -734,7 +775,7 @@ class MainWindow(QMainWindow):
         self.custom_box = QFrame()
         cb = QHBoxLayout(self.custom_box)
         cb.setContentsMargins(0, 0, 0, 0)
-        self.sel_label = QLabel(_('Klikni na klávesy (Ctrl = přidat/odebrat, tažením malování)'), objectName='hint')
+        self.sel_label = QLabel(_('Klikni na klávesu nebo táhni obdélník (Ctrl/Shift = přidat k výběru)'), objectName='hint')
         cb.addWidget(self.sel_label, 1)
         for text, fn in [(_('Vybrat vše'), lambda: self.kbd.set_selected({k.slot for k in KEYS})),
                          (_('Zhasnout vybrané'), lambda: self._paint_selected(QColor(0, 0, 0))),
@@ -748,6 +789,8 @@ class MainWindow(QMainWindow):
         self.save_colors_btn.clicked.connect(self._save_colors)
         cb.addWidget(self.save_colors_btn)
         g.addWidget(self.custom_box, 4, 0, 1, 3)
+        self.zones = ColorZonesPanel('odyssey', self.kbd, self._pick_color, self._key_qcolor)
+        g.addWidget(self.zones, 0, 3, 5, 1)
         g.setColumnStretch(1, 1)
         g.setRowStretch(11, 1)
         return w
@@ -773,6 +816,7 @@ class MainWindow(QMainWindow):
         eff = self.light.effect if self.light else 6
         off = eff == EFFECT_OFF
         self.custom_box.setVisible(custom)
+        self.zones.setVisible(custom)
         # show only controls that do something for the current effect
         every = self.show_all.isChecked() and not custom and not off
         edge = self.edge_cb.currentData() if hasattr(self, 'edge_cb') else None
@@ -802,6 +846,10 @@ class MainWindow(QMainWindow):
             self._sync_intensity_slider()
         self.color_preview.setStyleSheet(f'background: {self._current_color().name()}; border: 1px solid #fff;')
         self.save_colors_btn.setText(_('Ukládám…') if self.colors_dirty else _('Uloženo v klávesnici ✓'))
+
+    def _key_qcolor(self, slot: int) -> QColor | None:
+        colors = getattr(self, 'key_colors', None)
+        return QColor(*colors[slot]) if colors and any(colors[slot]) else None
 
     def _current_color(self) -> QColor:
         return QColor(*self.light.color) if self.light else QColor('#ffffff')
@@ -839,6 +887,7 @@ class MainWindow(QMainWindow):
                 return
             k = self.intensity.value() / 100
             self._paint_selected(QColor(int(c.red() * k), int(c.green() * k), int(c.blue() * k)))
+            self.zones.note_paint(c)
             return
         self.light.color = (c.red(), c.green(), c.blue())
         if self.light.rainbow:
@@ -1235,7 +1284,8 @@ class MainWindow(QMainWindow):
         self.info_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         v.addWidget(self.info_label)
         mode_row = QHBoxLayout()
-        mode_row.addWidget(QLabel(_('Režim kláves:')))
+        self.mode_lbl = QLabel(_('Režim kláves:'))
+        mode_row.addWidget(self.mode_lbl)
         self.mode_cb = nav_only(QComboBox())
         self.mode_cb.addItem(_('Windows / Linux'), False)
         self.mode_cb.addItem(_('Mac (prohozené Alt a Win)'), True)
@@ -1243,9 +1293,10 @@ class MainWindow(QMainWindow):
         mode_row.addWidget(self.mode_cb)
         mode_row.addStretch()
         v.addLayout(mode_row)
-        v.addWidget(QLabel(_('Na klávesnici: Fn + A = Windows / Linux, Fn + S = Mac (modré kontrolky 3× bliknou). '
-                             'Fn + Win zamyká klávesu Win (svítí modrá kontrolka) – to se do klávesnice neukládá '
-                             'a aplikace to nevidí.'), objectName='hint', wordWrap=True))
+        self.mode_hint = QLabel(_('Na klávesnici: Fn + A = Windows / Linux, Fn + S = Mac (modré kontrolky 3× bliknou). '
+                                  'Fn + Win zamyká klávesu Win (svítí modrá kontrolka) – to se do klávesnice neukládá '
+                                  'a aplikace to nevidí.'), objectName='hint', wordWrap=True)
+        v.addWidget(self.mode_hint)
         b = self.factory_colors_btn = QPushButton(_('Tovární barvy kláves (WASD + šipky bíle)'))
         b.clicked.connect(self._factory_colors)
         v.addWidget(b, alignment=Qt.AlignmentFlag.AlignLeft)
@@ -1256,9 +1307,11 @@ class MainWindow(QMainWindow):
                                   'jas obrazovky (KDE Plasma).'), objectName='hint', wordWrap=True)
         v.addWidget(self.knob_hint)
         self._update_knob_btn()
-        v.addWidget(QLabel(_('Klávesnice nesvítí, i když je vše nastavené (ani Fn + Del nepomáhá)? Firmware se po '
-                             'přepnutí z baterie na kabel někdy zasekne: odpojte kabel, přepněte přepínač na 2.4G '
-                             'a zpět na TYP-C a kabel znovu zapojte.'), objectName='hint', wordWrap=True))
+        self.stuck_other_hint = QLabel(_('Klávesnice nesvítí, i když je vše nastavené (ani Fn + Del nepomáhá)? Firmware '
+                                         'se po přepnutí z baterie na kabel někdy zasekne: odpojte kabel, přepněte '
+                                         'přepínač na 2.4G a zpět na TYP-C a kabel znovu zapojte.'),
+                                       objectName='hint', wordWrap=True)
+        v.addWidget(self.stuck_other_hint)
         fw_row = QHBoxLayout()
         self.fw_btn = QPushButton(_('Zkontrolovat aktualizace firmwaru'))
         self.fw_btn.clicked.connect(self._check_firmware)
@@ -1285,10 +1338,24 @@ class MainWindow(QMainWindow):
         v.addWidget(QLabel(_('Opakování kláves při držení nastavíte v KDE: Nastavení systému → Klávesnice.'),
                            objectName='hint'))
         v.addStretch()
+        # what each keyboard actually has – nothing else is shown for it
+        self._other_only = {
+            'odyssey': [self.info_label, self.mode_lbl, self.mode_cb, self.mode_hint, self.factory_colors_btn,
+                        self.knob_btn, self.knob_hint, self.stuck_other_hint],
+            'firmware_check': [self.fw_btn, self.fw_label],       # Odyssey + AULA (Keychron: its own page)
+        }
         return w
 
+    def _update_other_page(self, kind: str):
+        for wdg in self._other_only['odyssey']:
+            wdg.setVisible(kind == 'odyssey')
+        for wdg in self._other_only['firmware_check']:
+            wdg.setVisible(kind in ('odyssey', 'aula'))
+        if kind == 'keychron':
+            self.fw_link.setVisible(False)
+
     def _update_knob_btn(self):
-        ok = kde_shortcuts.available()
+        ok = kde_shortcuts.available() and self._odyssey_mode()    # only the Odyssey has a knob
         self.knob_btn.setVisible(ok)
         self.knob_hint.setVisible(ok)
         if ok:

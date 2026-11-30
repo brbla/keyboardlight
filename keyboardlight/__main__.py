@@ -26,9 +26,26 @@ def _missing_dependency(module: str, package: str) -> None:
 
 
 def main() -> int:
+    # terminal highlighter: must stay fast and must not touch Qt – handled before anything else
+    if len(sys.argv) > 1 and sys.argv[1] == '--watch':
+        from keyboardlight import term_watch
+        rest = sys.argv[2:]
+        return term_watch.run(rest[1:] if rest[:1] == ['--'] else rest)
+    if len(sys.argv) > 1 and sys.argv[1] in ('--install-shell', '--uninstall-shell'):
+        from keyboardlight import term_watch
+        fn = term_watch.install_shell if sys.argv[1] == '--install-shell' else term_watch.uninstall_shell
+        for path in fn():
+            print(path)
+        print(_('Hotovo – platí v nově otevřených terminálech.'))
+        return 0
     ap = argparse.ArgumentParser(prog='keyboardlight', description=_('Nastavení klávesnice Yenkee Odyssey'))
     ap.add_argument('--profile', metavar=_('NÁZEV'), help=_('načte uložený profil do klávesnice a skončí (bez okna)'))
     ap.add_argument('--list-profiles', action='store_true', help=_('vypíše uložené profily'))
+    ap.add_argument('--watch', metavar='PŘÍKAZ', help=_('spustí příkaz a při otázce [Y/n] rozsvítí klávesy odpovědí '
+                                                    '(Keychron s firmwarem KeyBoardLight)'))
+    ap.add_argument('--install-shell', action='store_true',
+                    help=_('zapne zvýrazňování otázek pro pacman, paru, yay, sudo… v shellu (fish, zsh, bash)'))
+    ap.add_argument('--uninstall-shell', action='store_true', help=_('vypne zvýrazňování otázek v shellu'))
     args = ap.parse_args()
 
     if args.list_profiles or args.profile:

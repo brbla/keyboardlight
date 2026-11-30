@@ -59,8 +59,8 @@ EN = {
         'brightness of the selected keys or the whole keyboard – every key can differ',
     'vybrané klávesy': 'selected keys',
     'celá klávesnice': 'whole keyboard',
-    'Klikni na klávesy (Ctrl = přidat/odebrat, tažením malování)':
-        'Click keys (Ctrl = add/remove, drag to paint)',
+    'Klikni na klávesu nebo táhni obdélník (Ctrl/Shift = přidat k výběru)':
+        'Click a key or drag a rectangle (Ctrl/Shift = add to selection)',
     'Vybráno kláves: {n}': 'Selected keys: {n}',
     'Vybrat vše': 'Select all',
     'Zhasnout vybrané': 'Turn selected off',
@@ -311,7 +311,7 @@ EN = {
         'On first connection the app saves the keyboard\'s original settings. “Restore from backup” writes back the '
         'lighting, key colours and switch settings (actuation, rapid trigger); other settings (SOCD…) are never changed.',
 
-    'Klikni na klávesy (Ctrl = přidat/odebrat, tažením malování), pak vyber barvu:': 'Click keys (Ctrl = add/remove, drag to paint), then pick a colour:',
+    'Klikni na klávesu nebo táhni obdélník (Ctrl/Shift = přidat k výběru), pak vyber barvu:': 'Click a key or drag a rectangle (Ctrl/Shift = add to selection), then pick a colour:',
     'Jas vybraných': 'Brightness of selected',
     'Vyhrává poslední stisk (první se přeruší)': 'Last press wins (the first key is interrupted)',
     'Klávesa 1 přeruší klávesu 2': 'Key 1 interrupts key 2',
@@ -426,4 +426,15 @@ EN = {
     'ověření nastavení podsvícení selhalo': 'verifying the lighting settings failed',
     'ověření barev kláves selhalo': 'verifying the key colours failed',
     'ověření mapy kláves selhalo': 'verifying the key map failed',
+    # colour zones (gui/color_zones.py)
+    'Barevné zóny': 'Colour zones',
+    'Klik = vybrat klávesy zóny, dvojklik = přejmenovat': 'Click = select the zone\'s keys, double-click = rename',
+    'Výběr → nová zóna': 'Selection → new zone',
+    'vybrané klávesy uloží jako zónu (z jiných zón se odeberou)': 'saves the selected keys as a zone (they leave other zones)',
+    'Barva zóny…': 'Zone colour…',
+    'Smazat zónu': 'Delete zone',
+    'smaže jen zónu, barvy kláves zůstanou': 'deletes only the zone, key colours stay',
+    'Zóna {n}': 'Zone {n}',
+    'Barva zóny {name}': 'Colour of zone {name}',
+    'Přejmenovat zónu': 'Rename zone',
 }

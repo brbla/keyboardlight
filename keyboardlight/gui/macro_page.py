@@ -20,8 +20,13 @@ class MacroPage(QFrame):
     saveRequested = pyqtSignal(bytes)     # binary block to write to the keyboard
     loadRequested = pyqtSignal()          # read the macros stored in the keyboard
 
-    def __init__(self, macros: list[Macro], persist, parent=None):
+    def __init__(self, macros: list[Macro], persist, parent=None, encoder=None, mouse: bool = True,
+                 max_macros: int | None = None):
+        """encoder(macros) -> bytes for saveRequested (default: Odyssey block); mouse=False hides mouse clicks
+        (QMK macros can't click); max_macros limits how many macros the keyboard can hold."""
         super().__init__(parent)
+        self.encoder = encoder or build_block
+        self.max_macros = max_macros
         self.setObjectName('panel')
         self.macros = macros
         self.persist = persist            # callable(list[Macro]) -> None
@@ -83,6 +88,8 @@ class MacroPage(QFrame):
         b = QPushButton(_('Vložit klik myši'))
         b.clicked.connect(self._insert_click)
         tools.addWidget(b, 1, 1)
+        self.mouse_cb.setVisible(mouse)
+        b.setVisible(mouse)
         tools.addWidget(QLabel(_('Prodleva vybraných:')), 1, 2)
         self.delay_spin = QSpinBox(minimum=0, maximum=65535, value=20, suffix=' ms')
         self.delay_spin.editingFinished.connect(self._set_delay_selected)
@@ -165,6 +172,9 @@ class MacroPage(QFrame):
 
     # ---------------------------------------------------------------- list ops
     def _new(self):
+        if self.max_macros is not None and len(self.macros) >= self.max_macros:
+            QMessageBox.information(self, _('Makra'), _('Klávesnice pojme nejvýše {n} maker.').format(n=self.max_macros))
+            return
         name, ok = QInputDialog.getText(self, _('Nové makro'), _('Název:'), text=f'Makro {len(self.macros) + 1}')
         if ok and name.strip():
             self.macros.append(Macro(name.strip()))
@@ -294,7 +304,12 @@ class MacroPage(QFrame):
     def _save(self):
         if self.rec_btn.isChecked():
             self.rec_btn.setChecked(False)
-        self.saveRequested.emit(build_block(self.macros))
+        try:
+            block = self.encoder(self.macros)
+        except ValueError as e:
+            QMessageBox.warning(self, _('Makra'), _('Makra se do klávesnice nevejdou: {err}').format(err=e))
+            return
+        self.saveRequested.emit(block)
 
     def replace_macros(self, macros: list[Macro]):
         self.macros[:] = macros

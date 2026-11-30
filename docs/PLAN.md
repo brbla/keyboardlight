@@ -1,6 +1,6 @@
 # KeyBoardLight – plán práce
 
-Stav k 2026-11-22.
+Stav k 2026-11-30.
 
 ## Hotovo
 - [x] Yenkee Odyssey: protokol podsvícení (efekty, jas, rychlost, směr, duha, barva) – `docs/odyssey-protocol.md`
@@ -30,3 +30,32 @@ Stav k 2026-11-22.
        Stín/Hudba (29/30): kandidáti HidD_SetOutputReport ve fn 0x487500, report ID 5 (32 B), příkazy 0x1c/0xaa.
        Pak démon v pozadí čte stisky (hidraw) a kreslí vlnu.
 7. [ ] Aplikace: ikona, přepínání mezi více klávesnicemi, export/import profilu (JSON).
+
+
+## Keychron K10 HE (2026-11-30) – větev `keychron-k10he`
+Firmware: fork https://github.com/brbla/keychron-qmk-keyboardlight (větev `keyboardlight`, lokálně
+`~/Dokumenty/git/keychron-qmk`, build `make keychron/k10_he/ansi:keychron ALLOW_WARNINGS=yes` s `.venv/bin` v PATH).
+Nahrávání: `tools/keychron_flash.py FIRMWARE.bin` (záloha HID + celé flash, sektor EEPROM se přeskočí,
+s firmwarem KeyBoardLight se klávesnice do DFU přepne sama – NIKDY ne Esc/bootmagic, ten maže EEPROM i kalibraci).
+Zálohy: `~/.local/share/keyboardlight/backups/keychron/`, sestavené firmwary `~/.local/share/keyboardlight/firmware/`.
+
+Hotovo:
+- [x] Firmware: Win/Mac a Caps/Num LED vypínatelné, podbarvení Caps/Num, režimy Den/Noc/Učení (Ctrl + ☀),
+      barvy prstů podle českého prstokladu, jas jednotlivých kláves, dočasné zvýraznění (barva/blikání po klávesách,
+      ztlumení zbytku na 20 % jen v RAM), bezpečný skok do DFU, rychlé čtení hloubky stisku po řadách
+- [x] Aplikace: oddíly vlevo (Osvětlení, Magnetické spínače, Klávesy, Makra, Záloha a firmware), zobrazuje jen to,
+      co klávesnice/firmware umí; výběr obdélníkem a barevné zóny pro všechny klávesnice
+- [x] Spínače: 3 profily, bod sepnutí / rapid trigger globálně i po klávesách, Toggle, SOCD, herní ovladač zap/vyp,
+      test stisku (zaplňování kláves + ukazatel), kalibrace
+- [x] Klávesy (4 vrstvy, výběr funkce), makra (sdílený editor s Odyssey, formát VIA)
+- [x] Hlídač otázek v terminálu (`keyboardlight --watch -- CMD`, `--install-shell`) – ověřeno na klávesnici
+
+Další kroky:
+1. [ ] Uživatel: zapnout hlídač v shellu (zaškrtávátko v Osvětlení → Kontrolky) a zkontrolovat barvy A/N/Enter.
+2. [ ] Ověřit Test stisku při mačkání (animace, mm) – zatím neověřeno vizuálně.
+3. [ ] Test přes 2,4GHz dongle a Bluetooth (udev pravidlo nainstalováno; při potížích `lsusb`).
+4. [ ] DKS editor, herní ovladač podrobně (osy, křivka), bezdrátové uspávání (0xA7 0x0B/0x0C).
+5. [ ] Kalibrace spínačů po smazání bootmagicem (oddíl Magnetické spínače → Kalibrace).
+6. [ ] Popisný soubor pro usevia.app (VIA custom channel 0), docs/keychron-protocol.md, další modely Keychron
+      (kompilace všech, netestované označit), Windows/macOS (hidapi).
+7. [ ] Rozložení Czech Dvorak přidáno do kxkbrc – po přihlášení ověřit (záloha kxkbrc ve scratchpadu).
