@@ -795,4 +795,6 @@ EN = {
     'bezdrátově nepředává (nebo klávesnice spí). Připojte ji kabelem.':
         'The keyboard is connected through the 2.4 GHz receiver but does not answer – its firmware does not pass '
         'configuration over the air (or the keyboard is asleep). Connect it with a cable.',
+    'Baterie: nabíjí se (naposledy {pct} %)': 'Battery: charging (last {pct} %)',
+    'Baterie: {pct} % (změřeno naposledy bez kabelu)': 'Battery: {pct} % (last measured without the cable)',
 }

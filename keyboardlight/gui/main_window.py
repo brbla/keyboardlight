@@ -289,6 +289,10 @@ class MainWindow(QMainWindow):
         self._refresh_keyboard()
 
     def _update_battery(self):
+        if hasattr(self, 'device_cb') and self.device_cb.currentData() == 'keychron':
+            self.battery_label.setText(self.keychron_page.battery_text() or '')
+            self.battery_label.setToolTip('')
+            return
         pct = battery.bluetooth_battery()
         self.battery_label.setText(_('Baterie: {pct} %').format(pct=pct) if pct is not None else '')
         self.battery_label.setToolTip(_('Stav baterie hlásí klávesnice jen přes Bluetooth.'))
@@ -532,7 +536,7 @@ class MainWindow(QMainWindow):
         self.nav.button(4).setVisible(kind == 'aula')
         for j in range(len(KeychronPage.SECTIONS)):
             self.nav.button(10 + j).setVisible(kind == 'keychron')
-        self.battery_label.setVisible(not paged)
+        self.battery_label.setVisible(not paged or kind == 'keychron')
         for wdg in (self.profiles_title, self.profile_cb, self.profile_load_btn, self.profile_save_btn,
                     self.profile_del_btn):
             wdg.setVisible(kind != 'keychron')        # Keychron: modes live in the keyboard (page "Režimy")
@@ -549,6 +553,7 @@ class MainWindow(QMainWindow):
             how = self._present.get(kind, 'usb') if hasattr(self, '_present') else 'usb'
             self.dev_label.setText(self.NAMES[kind] + '\n' + (_(self._HOW[how]) if ok else _('– nepřipojeno –')))
             if kind == 'keychron':
+                self._update_battery()
                 keys = [k for k, _t in KeychronPage.SECTIONS]
                 self.nav.button(10 + keys.index('he')).setVisible(getattr(page, 'has_he', False))
                 self.nav.button(10).setChecked(True)

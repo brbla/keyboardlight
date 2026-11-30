@@ -88,6 +88,7 @@ class KeychronInfo:
 
 class Keychron:
     def __init__(self, path: str | None = None):
+        self.tunnel = False     # KeyBoardLight commands wrapped in 0xA7 0xB0 (the 2.4 GHz receiver drops 0xB0)
         found = [(path, 0x0EA0, 'usb')] if path else candidates()
         if not found:
             if bluetooth_without_config():
@@ -131,6 +132,11 @@ class Keychron:
     def xfer(self, payload, timeout: float = 1.0) -> bytes:
         """Send one report, return the reply that echoes our command byte."""
         payload = bytes(payload)
+        wrapped = self.tunnel and payload[:1] == b'\xb0'
+        if wrapped:
+            if len(payload) >= REPORT:
+                raise KeychronError(f'tunnelled command too long ({len(payload)} B)')
+            payload = b'\xa7' + payload
         while select.select([self.fd], [], [], 0)[0]:
             os.read(self.fd, REPORT)
         os.write(self.fd, b'\0' + payload.ljust(REPORT, b'\0'))
@@ -140,6 +146,8 @@ class Keychron:
             if not r:
                 raise KeychronError(_('Klávesnice neodpověděla na příkaz {cmd}').format(cmd=payload[:2].hex(' ')))
             rep = os.read(self.fd, REPORT)
+            if wrapped and rep[:1] == b'\xa7' and rep[1:2] in (b'\xb0', b'\xff'):
+                return rep[1:] + b'\0'           # back to the plain [0xB0, cmd, status, …] layout
             if rep[:1] == payload[:1] or rep[:1] == b'\xff':
                 return rep
 
@@ -445,9 +453,17 @@ class Keychron:
         """None = stock firmware (no KeyBoardLight extensions)."""
         try:
             r = self.xfer([0xB0, 0x01], timeout=0.5)
-        except KeychronError:      # stock firmware over the 2.4 GHz receiver: unknown commands get no answer
-            return None
+        except KeychronError:      # the 2.4 GHz receiver drops unknown command ids – try the 0xA7 tunnel
+            if self.how == 'usb':
+                return None
+            self.tunnel = True
+            try:
+                r = self.xfer([0xB0, 0x01], timeout=0.5)
+            except KeychronError:  # stock firmware (or ours without the tunnel)
+                self.tunnel = False
+                return None
         if r[0] != 0xB0 or r[2] != 0:
+            self.tunnel = False
             return None
         return {'version': r[3], 'slots': r[4], 'caps': r[5], 'extra_sets': r[6], 'current_set': r[7]}
 
@@ -501,11 +517,23 @@ class Keychron:
         leds = list(leds)
         t = max(1, min(255, round(timeout_s * 10)))
         first = True
-        for i in range(0, max(1, len(leds)), 24):
-            part = leds[i:i + 24]
+        chunk = 23 if self.tunnel else 24
+        for i in range(0, max(1, len(leds)), chunk):
+            part = leds[i:i + chunk]
             flags = (0 if first and not append else 1) | (2 if blink else 0)
             self._kc(0xB0, 0x09, flags, *hsv, t, len(part), *part)
             first = False
+
+    TRANSPORTS = {1: 'usb', 2: 'bt', 4: '2.4g'}
+
+    def battery(self) -> dict | None:
+        """KeyBoardLight firmware (caps bit 5): {'percent', 'mv', 'charging', 'transport'}. The keyboard measures the
+        battery only while running wirelessly – over the cable it is the last measured value."""
+        r = self._kc(0xB0, 0x0E)
+        if r[2] != 0:
+            return None
+        return {'percent': r[3], 'mv': r[4] | r[5] << 8, 'charging': bool(r[6]),
+                'transport': self.TRANSPORTS.get(r[7], str(r[7]))}
 
     def overlay_clear(self) -> None:
         self._kc(0xB0, 0x0A)

@@ -188,6 +188,21 @@ class KeychronPage(QWidget):
         self.key_bright_lbl.setVisible(bool(self.kbl))           # per-key brightness needs our firmware
         self.key_bright.setVisible(bool(self.kbl))
 
+    def battery_text(self) -> str | None:
+        """Battery line for the sidebar (KeyBoardLight firmware only), None when unknown."""
+        if not self.dev or not self.kbl or not self.kbl['caps'] & 0x20:
+            return None
+        try:
+            b = self.dev.battery()
+        except (KeychronError, OSError):
+            return None
+        if not b:
+            return None
+        if b['transport'] == 'usb':
+            return (_('Baterie: nabíjí se (naposledy {pct} %)') if b['charging'] else
+                    _('Baterie: {pct} % (změřeno naposledy bez kabelu)')).format(pct=b['percent'])
+        return _('Baterie: {pct} %').format(pct=b['percent'])
+
     def close_device(self):
         self._test_stop()
         if self.dev:
