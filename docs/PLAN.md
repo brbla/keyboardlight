@@ -51,7 +51,7 @@ Hotovo:
 - [x] Hlídač otázek v terminálu (`keyboardlight --watch -- CMD`, `--install-shell`) – ověřeno na klávesnici
 
 Další kroky:
-1. [ ] Uživatel: zapnout hlídač v shellu (zaškrtávátko v Osvětlení → Kontrolky) a zkontrolovat barvy A/N/Enter.
+1. [x] Hlídač otázek ověřen na klávesnici ([Y/n], [A/n], [a/N], (yes/no)); doplněno (ano/ne).
 2. [ ] Ověřit Test stisku při mačkání (animace, mm) – zatím neověřeno vizuálně.
 3. [ ] Test přes 2,4GHz dongle a Bluetooth (udev pravidlo nainstalováno; při potížích `lsusb`).
 4. [ ] DKS editor, herní ovladač podrobně (osy, křivka), bezdrátové uspávání (0xA7 0x0B/0x0C).
