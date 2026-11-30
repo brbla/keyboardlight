@@ -53,8 +53,12 @@ Hotovo:
 Další kroky:
 1. [x] Hlídač otázek ověřen na klávesnici ([Y/n], [A/n], [a/N], (yes/no)); doplněno (ano/ne).
 2. [ ] Ověřit Test stisku při mačkání (animace, mm) – zatím neověřeno vizuálně.
-3. [ ] Test přes 2,4GHz dongle (udev pravidlo nainstalováno; při potížích `lsusb`). Bluetooth ověřen
-       2026-11-30: přes BT klávesnice nemá konfigurační rozhraní (FF60) – jen klávesy/média/myš; aplikace to hlásí.
+3. [x] 2,4GHz přijímač (Keychron Link 3434:d030) – 2026-12-01: tovární firmware konfiguraci bezdrátově nepředává
+       (2 chyby Keychronu ve `wireless.c` + tester kláves jen přes USB). Opraveno ve forku (commity ac44c50,
+       a091f65 = připravený PR do Keychron/qmk_firmware 2025q3, lokálně větev `fix-wireless-raw-hid`), náš firmware
+       to má zapnuté. Příkazy 0xB0 přijímač zahazuje → tunel 0xA7 0xB0. Ověřeno: čtení/zápis vše, test stisku,
+       baterie (0xB0 0x0E). Při psaní se ~0,3 % odpovědí ztratí → aplikace opakuje.
+       Bluetooth: konfigurační rozhraní chybí úplně (jen klávesy/média/myš). Baterie přes BT (BlueZ) – ověřit.
 4. [x] DKS editor (záložka DKS), herní ovladač (osy/tlačítka, XInput, psaní, křivka), uspávání bez kabelu
        (Osvětlení → Podsvícení). Zápisy ověřeny čtením zpět na neaktivním profilu; v praxi zatím nevyzkoušeno.
    [x] Anglický překlad oddílů Keychron.
