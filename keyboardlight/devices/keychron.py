@@ -443,7 +443,10 @@ class Keychron:
 
     def kbl_info(self) -> dict | None:
         """None = stock firmware (no KeyBoardLight extensions)."""
-        r = self.xfer([0xB0, 0x01])
+        try:
+            r = self.xfer([0xB0, 0x01], timeout=0.5)
+        except KeychronError:      # stock firmware over the 2.4 GHz receiver: unknown commands get no answer
+            return None
         if r[0] != 0xB0 or r[2] != 0:
             return None
         return {'version': r[3], 'slots': r[4], 'caps': r[5], 'extra_sets': r[6], 'current_set': r[7]}
