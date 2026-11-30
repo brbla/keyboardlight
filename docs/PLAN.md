@@ -58,4 +58,4 @@ Další kroky:
 5. [ ] Kalibrace spínačů po smazání bootmagicem (oddíl Magnetické spínače → Kalibrace).
 6. [ ] Popisný soubor pro usevia.app (VIA custom channel 0), docs/keychron-protocol.md, další modely Keychron
       (kompilace všech, netestované označit), Windows/macOS (hidapi).
-7. [ ] Rozložení Czech Dvorak přidáno do kxkbrc – po přihlášení ověřit (záloha kxkbrc ve scratchpadu).
+7. [ ] Rozložení Czech Dvorak přidáno do kxkbrc – po přihlášení ověřit (záloha ~/.local/share/keyboardlight/backups/kxkbrc.before_dvorak).
