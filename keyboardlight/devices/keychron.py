@@ -327,6 +327,44 @@ class Keychron:
         if self._kc(0xA9, 0x1E, index)[2] != 0:
             raise KeychronError(_('obnovení profilu selhalo'))
 
+    # DKS (firmware name OKMC): up to 4 keycodes, each with an action at 4 moments of one key stroke
+    DKS_NONE, DKS_RELEASE, DKS_PRESS, DKS_TAP, DKS_REPRESS = 0b000, 0b001, 0b010, 0b110, 0b011
+    DKS_STAGES = ('shallow_act', 'deep_act', 'deep_deact', 'shallow_deact')   # order in a key stroke
+
+    def set_dks(self, profile: int, row: int, col: int, index: int, shallow: int, deep: int,
+                keycodes, actions) -> None:
+        """shallow / deep in 0.1 mm; keycodes = 4 basic/modifier keycodes (0 = unused);
+        actions = 4 dicts {stage: DKS_*} for DKS_STAGES. Deactivation points equal the activation points."""
+        kcs = (list(keycodes) + [0] * 4)[:4]
+        raw = b''.join(struct.pack('<H', kc) for kc in kcs)
+        acts = b''
+        for a in (list(actions) + [{}] * 4)[:4]:
+            acts += bytes([a.get('shallow_act', 0) | a.get('shallow_deact', 0) << 4,
+                           a.get('deep_act', 0) | a.get('deep_deact', 0) << 4])
+        self.set_he_advance(profile, self.ADV_OKMC, row, col, index, (shallow, shallow, deep, deep, *raw, *acts))
+
+    # game controller: index = axis direction (GC_AXES) or button (GC_BUTTON_0 + n)
+    GC_AXES = ('X −', 'X +', 'Y −', 'Y +', 'Z −', 'Z +', 'RX −', 'RX +', 'RY −', 'RY +', 'RZ −', 'RZ +')
+    GC_BUTTON_0, GC_BUTTONS = 13, 16
+    GC_XINPUT, GC_TYPING = 0x01, 0x02
+
+    def set_gamepad_key(self, profile: int, row: int, col: int, index: int) -> None:
+        self.set_he_advance(profile, self.ADV_GAMEPAD, row, col, index)
+
+    def gamepad_curve(self) -> list[tuple[int, int]]:
+        """4 points (travel in 0.1 mm, axis value 0–127)."""
+        r = self._kc(0xA9, 0x20)
+        return [(r[2 + 2 * i], r[3 + 2 * i]) for i in range(4)]
+
+    def set_gamepad_curve(self, points) -> None:
+        pts = [(int(x), int(y)) for x, y in points]
+        if len(pts) != 4 or any(b[0] < a[0] for a, b in zip(pts, pts[1:])) or \
+                any(not 0 <= x <= 40 or not 0 <= y <= 127 for x, y in pts):
+            raise KeychronError(_('neplatná křivka'))
+        self._kc(0xA9, 0x21, *[v for p in pts for v in p])
+        if self.gamepad_curve() != pts:
+            raise KeychronError(_('uložení křivky selhalo'))
+
     def game_controller_mode(self) -> int:
         return self._kc(0xA9, 0x22)[3]
 
@@ -469,6 +507,20 @@ class Keychron:
         return {'calibrated': r[2], 'state': r[3], 'done_rows': rows}
 
     # ---- misc (0xA7) --------------------------------------------------------------------------------
+    MISC_WIRELESS_LPM = 0x10
+
+    def wireless_lpm(self) -> tuple[int, int]:
+        """(backlight off after s, sleep after s) while connected wirelessly."""
+        r = self._kc(0xA7, 0x0B)
+        return r[3] | r[4] << 8, r[5] | r[6] << 8
+
+    def set_wireless_lpm(self, backlight_s: int, sleep_s: int) -> None:
+        if backlight_s < 5 or sleep_s < 60:
+            raise KeychronError(_('příliš krátký čas (podsvícení nejméně 5 s, uspání nejméně 1 min)'))
+        self._kc(0xA7, 0x0C, backlight_s & 0xFF, backlight_s >> 8, sleep_s & 0xFF, sleep_s >> 8)
+        if self.wireless_lpm() != (backlight_s, sleep_s):
+            raise KeychronError(_('uložení času uspání selhalo'))
+
     def read_misc(self) -> dict:
         return {'dfu_info': self._kc(0xA7, 0x02)[2:].rstrip(b'\0').hex(),
                 'language': self._kc(0xA7, 0x03)[3],
@@ -493,7 +545,9 @@ def parse_he_profile(raw: bytes, rows: int, cols: int, okmc: int = 20, socd: int
         t = int.from_bytes(raw[p:p + 3], 'little')
         okmcs.append({'shallow_act': t & 0x3F, 'shallow_deact': (t >> 6) & 0x3F, 'deep_act': (t >> 12) & 0x3F,
                       'deep_deact': (t >> 18) & 0x3F, 'keycodes': list(struct.unpack('<4H', raw[p + 3:p + 11])),
-                      'actions': list(raw[p + 11:p + 19])})
+                      'actions': [{'shallow_act': raw[p + 11 + 2 * i] & 0xF, 'shallow_deact': raw[p + 11 + 2 * i] >> 4,
+                                   'deep_act': raw[p + 12 + 2 * i] & 0xF, 'deep_deact': raw[p + 12 + 2 * i] >> 4}
+                                  for i in range(4)]})
         p += 19
     socds = []
     for _i in range(socd):

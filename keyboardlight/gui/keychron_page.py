@@ -17,7 +17,7 @@ from PyQt6.QtCore import QEvent, QObject, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QColorDialog, QComboBox, QDoubleSpinBox, QFileDialog,
                              QFrame, QGridLayout, QHBoxLayout, QInputDialog, QLabel, QListWidget, QListWidgetItem,
-                             QMessageBox, QPlainTextEdit, QPushButton, QRadioButton, QSlider, QStackedWidget,
+                             QMessageBox, QPlainTextEdit, QPushButton, QRadioButton, QSlider, QSpinBox, QStackedWidget,
                              QTabWidget, QVBoxLayout, QWidget)
 
 from keyboardlight.devices import keychron_dfu, keychron_macros
@@ -103,6 +103,8 @@ class KeychronPage(QWidget):
         self.he_tabs = QTabWidget()
         self.he_tabs.setStyleSheet(style)
         self.he_tabs.addTab(self._build_he(), _('Spínače'))
+        self.he_tabs.addTab(self._build_dks(), _('DKS (více akcí)'))
+        self.he_tabs.addTab(self._build_gamepad(), _('Herní ovladač'))
         self.he_tabs.addTab(self._build_socd(), 'SOCD (Snap Tap)')
         self.he_tabs.addTab(self._build_test(), _('Test stisku'))
         self.he_tabs.addTab(self._build_calib(), _('Kalibrace'))
@@ -133,8 +135,10 @@ class KeychronPage(QWidget):
         if w is self.light_tabs:
             return ('light', 'modes', 'leds')[self.light_tabs.currentIndex()]
         if w is self.he_tabs:
-            return ('he', 'socd', 'test', 'calib')[self.he_tabs.currentIndex()]
+            return self.HE_VIEWS[self.he_tabs.currentIndex()]
         return next(k for k, v in self._views.items() if v is w)
+
+    HE_VIEWS = ('he', 'dks', 'gamepad', 'socd', 'test', 'calib')
 
     def _view_changed(self):
         view = self._view()
@@ -180,6 +184,7 @@ class KeychronPage(QWidget):
             wdg.setVisible(bool(caps & 0x04))
         for wdg in (self.save_slot_cb, self.save_slot_btn, self.save_slot_lbl):
             wdg.setVisible(bool(self.kbl))
+        self.lpm_box.setVisible(bool(self.info.misc_features & Keychron.MISC_WIRELESS_LPM))
         self.key_bright_lbl.setVisible(bool(self.kbl))           # per-key brightness needs our firmware
         self.key_bright.setVisible(bool(self.kbl))
 
@@ -197,7 +202,9 @@ class KeychronPage(QWidget):
             self.he_current = hp['current']
             self.he = [self.dev.he_profile(i) for i in range(hp['count'])]
             self.gc_mode = self.dev.game_controller_mode()
+            self.gc_curve = self.dev.gamepad_curve()
         self._macro_buf_size = len(self.dev.read_macros_raw()[1])
+        self.lpm = self.dev.wireless_lpm() if self.info.misc_features & Keychron.MISC_WIRELESS_LPM else None
         if self.kbl:
             self.settings = self.dev.kbl_settings()
             self.slots = [self.dev.kbl_slot(i) for i in range(self.kbl['slots'])]
@@ -303,12 +310,34 @@ class KeychronPage(QWidget):
         save_row.addWidget(self.save_slot_btn)
         save_row.addStretch()
         g.addLayout(save_row, 5, 0, 1, 3)
+        self.lpm_box = QFrame()
+        lr = QHBoxLayout(self.lpm_box)
+        lr.setContentsMargins(0, 0, 0, 0)
+        lr.addWidget(QLabel(_('Bez kabelu (2,4 GHz / Bluetooth): zhasnout podsvícení po')))
+        self.lpm_light = QSpinBox(minimum=1, maximum=1000, suffix=' min')
+        lr.addWidget(self.lpm_light)
+        lr.addWidget(QLabel(_('nečinnosti, uspat klávesnici po')))
+        self.lpm_sleep = QSpinBox(minimum=1, maximum=1000, suffix=' min')
+        lr.addWidget(self.lpm_sleep)
+        b = QPushButton(_('Uložit'))
+        b.clicked.connect(self._lpm_save)
+        lr.addWidget(b)
+        lr.addStretch()
+        for sp in (self.lpm_light, self.lpm_sleep):
+            sp.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
+        g.addWidget(self.lpm_box, 6, 0, 1, 3)
         for wdg in (self.bright, self.speed):
             wdg.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         g.setColumnStretch(1, 1)
         g.setColumnStretch(2, 1)
-        g.setRowStretch(6, 1)
+        g.setRowStretch(7, 1)
         return w
+
+    def _lpm_save(self):
+        light, sleep = self.lpm_light.value() * 60, self.lpm_sleep.value() * 60
+        if self._guard(self.dev.set_wireless_lpm if self.dev else None, light, sleep) is not None:
+            self.lpm = (light, sleep)
+            self.status(_('Časy pro provoz bez kabelu uloženy do klávesnice'))
 
     def _load_ui(self):
         self._loading = True
@@ -320,6 +349,9 @@ class KeychronPage(QWidget):
         self.bright.setValue(self.light['brightness'])
         self.speed.setValue(self.light['speed'])
         self._loading = False
+        if getattr(self, 'lpm', None):
+            self.lpm_light.setValue(max(1, round(self.lpm[0] / 60)))
+            self.lpm_sleep.setValue(max(1, round(self.lpm[1] / 60)))
         self._load_leds_ui()
         self._load_modes_ui()
         self._load_he_ui()
@@ -394,6 +426,10 @@ class KeychronPage(QWidget):
             return self._key_selection()
         if view == 'socd':
             return self._socd_selection()
+        if view == 'dks':
+            return self._dks_selection()
+        if view == 'gamepad':
+            return self._gp_selection()
         if view != 'light':
             return
         n = len(self.kbd.selected)
@@ -421,10 +457,10 @@ class KeychronPage(QWidget):
         self.kbd.colors, self.kbd.marked = {}, set()
         self.kbd.levels, self.kbd.level_marks = {}, {}
         self.kbd.labels = dict(getattr(self, '_labels', {}))
-        self.kbd.multi = (view == 'light' and self.light['effect'] == L.EFFECT_PER_KEY) or view in ('he', 'socd')
+        self.kbd.multi = (view == 'light' and self.light['effect'] == L.EFFECT_PER_KEY) or view in ('he', 'socd', 'gamepad')
         if view == 'calib':
             self._paint_calib()
-        elif view in ('he', 'socd', 'test'):
+        elif view in ('he', 'dks', 'gamepad', 'socd', 'test'):
             self._paint_he(view)
         elif view == 'keys':
             self._paint_keys()
@@ -768,10 +804,6 @@ class KeychronPage(QWidget):
             b.setToolTip(tip)
             b.clicked.connect(fn)
             prow.addWidget(b)
-        self.gc_cb = QCheckBox(_('Herní ovladač (XInput)'))
-        self.gc_cb.setToolTip(_('klávesy s funkcí herního ovladače posílají analogové hodnoty jako gamepad'))
-        self.gc_cb.toggled.connect(self._he_gc)
-        prow.addWidget(self.gc_cb)
         prow.addStretch()
         g.addLayout(prow, 0, 0, 1, 2)
         gbox, gg, self.he_global = self._travel_box(_('Celý profil (všechny klávesy bez vlastního nastavení)'))
@@ -795,7 +827,7 @@ class KeychronPage(QWidget):
         kg.addWidget(b, 6, 0, 1, 2)
         g.addWidget(kbox, 1, 1)
         g.addWidget(QLabel(_('Na obrázku: hloubka sepnutí v mm, RT = rapid trigger, T = přepínač, DKS = více akcí '
-                             'podle hloubky (nastavuje se zatím v Keychron Launcheru), 🎮 = herní ovladač. Oranžový '
+                             'podle hloubky (záložka DKS), 🎮 = herní ovladač (záložka Herní ovladač). Oranžový '
                              'rámeček = klávesa má vlastní nastavení.'), objectName='hint', wordWrap=True), 2, 0, 1, 2)
         g.setRowStretch(3, 1)
         return w
@@ -816,12 +848,11 @@ class KeychronPage(QWidget):
                 self.he_prof_cb.addItem(n + ('  ◀ ' + _('aktivní') if i == self.he_current else ''))
             self.he_prof_cb.setCurrentIndex(self.he_current)
             self.he_prof_cb.blockSignals(False)
-            self.gc_cb.blockSignals(True)
-            self.gc_cb.setChecked(bool(getattr(self, 'gc_mode', 0) & 1))
-            self.gc_cb.blockSignals(False)
+            self._load_gp_ui()
         gl = self.he[self._he_prof()]['global']
         self._set_travel_widgets(self.he_global, gl)
         self._load_socd_ui()
+        self._dks_selection()
         self._refresh_kbd()
 
     def _set_travel_widgets(self, wd, cfg):
@@ -905,10 +936,6 @@ class KeychronPage(QWidget):
                                     name=self._he_names()[prof])) == QMessageBox.StandardButton.Yes and self.dev:
             self._he_commit(self.dev.reset_he_profile, prof)
 
-    def _he_gc(self, on: bool):
-        mode = (getattr(self, 'gc_mode', 0) & ~1) | (1 if on else 0)
-        if self._guard(self.dev.set_game_controller_mode if self.dev else None, mode) is not None:
-            self.gc_mode = mode
 
     def _paint_he(self, view: str):
         if not self.he:
@@ -928,6 +955,17 @@ class KeychronPage(QWidget):
                 continue
             if view == 'socd':
                 continue
+            if view == 'dks':
+                if k['adv'] == 3:
+                    kcs = [kc for kc in prof['okmc'][k['adv_data']]['keycodes'] if kc] if k['adv_data'] < len(prof['okmc']) else []
+                    self.kbd.labels[led] = f'{base}\nDKS ' + ' '.join(keycode_short(kc) for kc in kcs[:2])
+                    self.kbd.marked.add(led)
+                continue
+            if view == 'gamepad':
+                if k['adv'] == 4:
+                    self.kbd.labels[led] = f'{base}\n🎮 {self.gp_short(k["adv_data"])}'
+                    self.kbd.marked.add(led)
+                continue
             cfg = k if k['mode'] else gl
             tag = {3: 'DKS', 4: '🎮', 5: 'T'}.get(k['adv'], '')
             self.kbd.labels[led] = f'{base}\n{cfg["act"] / 10:.1f}' + (' RT' if cfg['mode'] == 2 else '') + \
@@ -941,6 +979,287 @@ class KeychronPage(QWidget):
                     led = L.LED_MAP[rc[0]][rc[1]] if rc[0] < L.ROWS and rc[1] < L.COLS else 0xFF
                     if led != 0xFF:
                         self.kbd.colors[led] = col
+
+    # ---- DKS (dynamic keystroke: several keycodes by press depth)
+    DKS_STAGE_NAMES = (_('↓ 1. bod'), _('↓ 2. bod (dno)'), _('↑ zpět ze dna'), _('↑ puštění'))
+    DKS_ACTIONS = ((Keychron.DKS_NONE, '–'), (Keychron.DKS_PRESS, _('stisk (drží)')),
+                   (Keychron.DKS_RELEASE, _('pustit')), (Keychron.DKS_TAP, _('ťuknout')),
+                   (Keychron.DKS_REPRESS, _('pustit a znovu stisk')))
+
+    def _build_dks(self):
+        w = QFrame(objectName='panel')
+        g = QGridLayout(w)
+        g.addWidget(QLabel(_('Jedna klávesa může podle hloubky stisku posílat až 4 různé klávesy, např. lehký stisk = '
+                             'chůze, stisk až na dno = běh. Vyberte jednu klávesu na obrázku, nastavte dva body a '
+                             'co se má stát s každou klávesou v každém okamžiku stisku. Při úplném puštění se všechny '
+                             'klávesy uvolní. Platí pro profil zvolený na záložce Spínače.'),
+                          objectName='hint', wordWrap=True), 0, 0, 1, 6)
+        g.addWidget(QLabel(_('1. bod')), 1, 0)
+        self.dks_shallow = self._mm_spin(0.1, 3.9, 1.5)
+        g.addWidget(self.dks_shallow, 1, 1)
+        g.addWidget(QLabel(_('2. bod (dno)')), 1, 2)
+        self.dks_deep = self._mm_spin(0.2, 4.0, 3.5)
+        g.addWidget(self.dks_deep, 1, 3)
+        g.addWidget(QLabel(_('Klávesa'), objectName='title'), 2, 0, 1, 2)
+        for j, name in enumerate(self.DKS_STAGE_NAMES):
+            g.addWidget(QLabel(name, objectName='title'), 2, 2 + j)
+        self.dks_kc, self.dks_act = [], []
+        kc_items = [(0, '–')] + [(k, v) for k, v in sorted(_HID.items()) if 0x04 <= k <= 0x73] + list(_MODS.items())
+        for i in range(4):
+            cb = nav_only(QComboBox())
+            for kc, name in kc_items:
+                cb.addItem(name, kc)
+            g.addWidget(cb, 3 + i, 0, 1, 2)
+            self.dks_kc.append(cb)
+            row = []
+            for j in range(4):
+                a = nav_only(QComboBox())
+                for code, name in self.DKS_ACTIONS:
+                    a.addItem(name, code)
+                g.addWidget(a, 3 + i, 2 + j)
+                row.append(a)
+            self.dks_act.append(row)
+        self.dks_info = QLabel('', objectName='hint', wordWrap=True)
+        g.addWidget(self.dks_info, 7, 0, 1, 6)
+        bl = QHBoxLayout()
+        for text, fn in ((_('Uložit DKS na vybranou klávesu'), self._dks_apply),
+                         (_('Příklad: lehce = klávesa, na dno = Shift + klávesa'), self._dks_example),
+                         (_('Zrušit DKS na klávese'), self._he_clear_adv)):
+            b = QPushButton(text)
+            b.clicked.connect(fn)
+            bl.addWidget(b)
+        bl.addStretch()
+        g.addLayout(bl, 8, 0, 1, 6)
+        g.setRowStretch(9, 1)
+        return w
+
+    def _dks_key(self):
+        keys = self._selected_rc()
+        return keys[0] if len(keys) == 1 else None
+
+    def _dks_fill(self, okmc):
+        self.dks_shallow.setValue(max(1, okmc['shallow_act']) / 10 if okmc else 1.5)
+        self.dks_deep.setValue(max(2, okmc['deep_act']) / 10 if okmc else 3.5)
+        for i in range(4):
+            kc = okmc['keycodes'][i] if okmc else 0
+            idx = self.dks_kc[i].findData(kc)
+            self.dks_kc[i].setCurrentIndex(max(0, idx))
+            for j, stage in enumerate(Keychron.DKS_STAGES):
+                code = okmc['actions'][i][stage] if okmc else 0
+                k = self.dks_act[i][j].findData(code)
+                self.dks_act[i][j].setCurrentIndex(max(0, k))
+
+    def _dks_selection(self):
+        if not hasattr(self, 'dks_info'):
+            return
+        rc = self._dks_key()
+        if rc is None or not self.he:
+            self.dks_info.setText(_('Vyberte na obrázku jednu klávesu.'))
+            return
+        prof = self.he[self._he_prof()]
+        k = prof['keys'][rc[0]][rc[1]]
+        name = self._rc_label(rc) or _('mezerník')
+        if k['adv'] == 3 and k['adv_data'] < len(prof['okmc']):
+            self._dks_fill(prof['okmc'][k['adv_data']])
+            self.dks_info.setText(_('Klávesa {key}: má nastavené DKS.').format(key=name))
+        else:
+            self._dks_fill(None)
+            self.dks_info.setText(_('Klávesa {key}: zatím bez DKS.').format(key=name))
+
+    def _dks_example(self):
+        rc = self._dks_key()
+        if rc is None or not self.keymap:
+            self.dks_info.setText(_('Vyberte na obrázku jednu klávesu.'))
+            return
+        own = self.keymap[getattr(self, 'base_layer', 0)][rc[0]][rc[1]]
+        okmc = {'shallow_act': 15, 'deep_act': 35, 'keycodes': [own if own < 0x100 else 0, 0xE1, 0, 0],
+                'actions': [{'shallow_act': Keychron.DKS_PRESS, 'deep_act': 0, 'deep_deact': 0, 'shallow_deact': 0},
+                            {'shallow_act': 0, 'deep_act': Keychron.DKS_PRESS, 'deep_deact': Keychron.DKS_RELEASE,
+                             'shallow_deact': 0}, {}, {}]}
+        okmc['actions'][2] = okmc['actions'][3] = dict.fromkeys(Keychron.DKS_STAGES, 0)
+        self._dks_fill(okmc)
+
+    def _dks_apply(self):
+        rc = self._dks_key()
+        if rc is None or not self.dev or not self.he:
+            self.dks_info.setText(_('Vyberte na obrázku jednu klávesu.'))
+            return
+        shallow, deep = round(self.dks_shallow.value() * 10), round(self.dks_deep.value() * 10)
+        if deep <= shallow:
+            QMessageBox.warning(self, 'DKS', _('2. bod musí být hlouběji než 1. bod.'))
+            return
+        kcs = [cb.currentData() for cb in self.dks_kc]
+        acts = [{stage: self.dks_act[i][j].currentData() for j, stage in enumerate(Keychron.DKS_STAGES)}
+                for i in range(4)]
+        if not any(kc and any(a.values()) for kc, a in zip(kcs, acts)):
+            QMessageBox.warning(self, 'DKS', _('Zvolte aspoň jednu klávesu a akci.'))
+            return
+        prof = self.he[self._he_prof()]
+        k = prof['keys'][rc[0]][rc[1]]
+        used = {kk['adv_data'] for row in prof['keys'] for kk in row if kk['adv'] == 3}
+        if k['adv'] == 3:
+            index = k['adv_data']
+        else:
+            index = next((i for i in range(len(prof['okmc'])) if i not in used), None)
+        if index is None:
+            QMessageBox.information(self, 'DKS', _('Profil už má DKS na všech {n} klávesách.').format(n=len(prof['okmc'])))
+            return
+        self._he_commit(self.dev.set_dks, self._he_prof(), rc[0], rc[1], index, shallow, deep, kcs, acts)
+
+    # ---- game controller
+    GP_NAMES = (_('Levá páčka ←'), _('Levá páčka →'), _('Levá páčka ↓'), _('Levá páčka ↑'),
+                _('Levá spoušť (osa Z −)'), _('Pravá spoušť (osa Z +)'), _('Pravá páčka ←'), _('Pravá páčka →'),
+                _('Pravá páčka ↓'), _('Pravá páčka ↑'), _('Osa RZ −'), _('Osa RZ +'))
+    GP_SHORT = ('L←', 'L→', 'L↓', 'L↑', 'LT', 'RT', 'R←', 'R→', 'R↓', 'R↑', 'RZ−', 'RZ+')
+
+    @classmethod
+    def gp_short(cls, index: int) -> str:
+        if index < len(cls.GP_SHORT):
+            return cls.GP_SHORT[index]
+        return f'B{index - Keychron.GC_BUTTON_0 + 1}'
+
+    def _build_gamepad(self):
+        w = QFrame(objectName='panel')
+        g = QGridLayout(w)
+        g.addWidget(QLabel(_('Klávesy přiřazené hernímu ovladači posílají počítači plynulou hodnotu podle hloubky '
+                             'stisku – jako páčka nebo spoušť na gamepadu. Vyberte klávesy na obrázku a zvolte funkci. '
+                             'Platí pro profil zvolený na záložce Spínače.'), objectName='hint', wordWrap=True),
+                    0, 0, 1, 4)
+        self.gp_xinput = QCheckBox(_('Ovladač typu Xbox (XInput) – jinak obecný HID gamepad'))
+        self.gp_typing = QCheckBox(_('Klávesy ovladače zároveň píšou jako obyčejné klávesy'))
+        for cb in (self.gp_xinput, self.gp_typing):
+            cb.toggled.connect(self._gp_mode)
+        g.addWidget(self.gp_xinput, 1, 0, 1, 2)
+        g.addWidget(self.gp_typing, 2, 0, 1, 2)
+        g.addWidget(QLabel(_('Funkce:')), 3, 0)
+        self.gp_func = nav_only(QComboBox())
+        for i, name in enumerate(self.GP_NAMES):
+            self.gp_func.addItem(name, i)
+        for n in range(Keychron.GC_BUTTONS):
+            self.gp_func.addItem(_('Tlačítko {n}').format(n=n + 1), Keychron.GC_BUTTON_0 + n)
+        g.addWidget(self.gp_func, 3, 1)
+        bl = QHBoxLayout()
+        for text, fn in ((_('Přiřadit vybraným klávesám'), self._gp_assign),
+                         (_('WASD = levá páčka'), self._gp_wasd),
+                         (_('Zrušit na vybraných'), self._he_clear_adv)):
+            b = QPushButton(text)
+            b.clicked.connect(fn)
+            bl.addWidget(b)
+        bl.addStretch()
+        g.addLayout(bl, 4, 0, 1, 2)
+        self.gp_info = QLabel('', objectName='hint', wordWrap=True)
+        g.addWidget(self.gp_info, 5, 0, 1, 2)
+        # response curve
+        cbox = QFrame(objectName='panel')
+        cg = QGridLayout(cbox)
+        cg.addWidget(QLabel(_('Křivka odezvy (společná pro všechny osy)'), objectName='title'), 0, 0, 1, 3)
+        cg.addWidget(QLabel(_('Hloubka')), 1, 1)
+        cg.addWidget(QLabel(_('Výchylka')), 1, 2)
+        self.gp_pts = []
+        for i in range(4):
+            cg.addWidget(QLabel(_('Bod {n}').format(n=i + 1)), 2 + i, 0)
+            x = self._mm_spin(0.0, 4.0, 0.0)
+            y = QSpinBox(minimum=0, maximum=100, suffix=' %')
+            y.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
+            x.valueChanged.connect(self._gp_curve_preview)
+            y.valueChanged.connect(self._gp_curve_preview)
+            cg.addWidget(x, 2 + i, 1)
+            cg.addWidget(y, 2 + i, 2)
+            self.gp_pts.append((x, y))
+        self.gp_curve_w = CurveView()
+        cg.addWidget(self.gp_curve_w, 1, 3, 6, 1)
+        b = QPushButton(_('Uložit křivku'))
+        b.clicked.connect(self._gp_curve_save)
+        cg.addWidget(b, 6, 0, 1, 2)
+        b = QPushButton(_('Výchozí'))
+        b.clicked.connect(lambda: self._gp_curve_fill(self.GP_DEFAULT_CURVE))
+        cg.addWidget(b, 6, 2)
+        g.addWidget(cbox, 1, 2, 6, 2)
+        g.setRowStretch(6, 1)
+        g.setColumnStretch(1, 1)
+        return w
+
+    GP_DEFAULT_CURVE = [(0, 0), (10, 31), (30, 95), (40, 127)]
+
+    def _load_gp_ui(self):
+        mode = getattr(self, 'gc_mode', 0)
+        for cb, bit in ((self.gp_xinput, Keychron.GC_XINPUT), (self.gp_typing, Keychron.GC_TYPING)):
+            cb.blockSignals(True)
+            cb.setChecked(bool(mode & bit))
+            cb.blockSignals(False)
+        self._gp_curve_fill(getattr(self, 'gc_curve', None) or self.GP_DEFAULT_CURVE)
+
+    def _gp_mode(self):
+        mode = (Keychron.GC_XINPUT if self.gp_xinput.isChecked() else 0) | \
+               (Keychron.GC_TYPING if self.gp_typing.isChecked() else 0)
+        if self._guard(self.dev.set_game_controller_mode if self.dev else None, mode) is not None:
+            self.gc_mode = mode
+            self.status(_('Nastavení herního ovladače uloženo (typ ovladače se může změnit až po novém připojení '
+                          'klávesnice)'))
+        else:
+            self._load_gp_ui()
+
+    def _gp_curve_fill(self, pts):
+        for (x, y), (px, py) in zip(self.gp_pts, pts):
+            x.blockSignals(True)
+            y.blockSignals(True)
+            x.setValue(px / 10)
+            y.setValue(round(py * 100 / 127))
+            x.blockSignals(False)
+            y.blockSignals(False)
+        self._gp_curve_preview()
+
+    def _gp_curve_values(self):
+        return [(round(x.value() * 10), round(y.value() * 127 / 100)) for x, y in self.gp_pts]
+
+    def _gp_curve_preview(self, *_a):
+        self.gp_curve_w.set_points(self._gp_curve_values())
+
+    def _gp_curve_save(self):
+        pts = self._gp_curve_values()
+        if any(b[0] < a[0] for a, b in zip(pts, pts[1:])):
+            QMessageBox.warning(self, _('Křivka'), _('Hloubky bodů musí jít po sobě (bod 1 ≤ bod 2 ≤ …).'))
+            return
+        if self._guard(self.dev.set_gamepad_curve if self.dev else None, pts) is not None:
+            self.gc_curve = pts
+            self.status(_('Křivka uložena do klávesnice'))
+
+    def _gp_assign(self):
+        keys = self._selected_rc()
+        if not keys or not self.dev:
+            self.gp_info.setText(_('Vyberte klávesy na obrázku.'))
+            return
+        index = self.gp_func.currentData()
+
+        def run():
+            for r, c in keys:
+                self.dev.set_gamepad_key(self._he_prof(), r, c, index)
+        self._he_commit(run)
+
+    def _gp_wasd(self):
+        if not self.dev:
+            return
+        want = {'W': 3, 'A': 0, 'S': 2, 'D': 1}
+        rcs = {L.KEY_BY_SLOT[led].label: rc for led, rc in L.MATRIX_OF_LED.items() if L.KEY_BY_SLOT[led].label in want}
+
+        def run():
+            for lab, index in want.items():
+                if lab in rcs:
+                    self.dev.set_gamepad_key(self._he_prof(), *rcs[lab], index)
+        self._he_commit(run)
+
+    def _gp_selection(self):
+        keys = self._selected_rc()
+        if not keys or not self.he:
+            self.gp_info.setText(_('Vyberte klávesy na obrázku (obdélníkem, Ctrl/Shift přidává).'))
+            return
+        prof = self.he[self._he_prof()]
+        parts = []
+        for r, c in keys[:6]:
+            k = prof['keys'][r][c]
+            what = self.gp_func.itemText(max(0, self.gp_func.findData(k['adv_data']))) if k['adv'] == 4 else '–'
+            parts.append(f'{self._rc_label((r, c))}: {what}')
+        self.gp_info.setText(', '.join(parts) + (' …' if len(keys) > 6 else ''))
 
     # ---- SOCD
     SOCD_NAMES = {1: _('Vyhrává hlouběji stisknutá'), 2: _('Jen hlouběji stisknutá (druhá se pustí)'),
@@ -1417,6 +1736,46 @@ def keycode_short(kc: int) -> str:
              0x7E00: '⌥', 0x7E01: '⌥', 0x7E02: '⌘', 0x7E03: '⌘', 0x7E04: 'MC', 0x7E05: 'LP', 0x7E06: 'Task',
              0x7E07: 'Files', 0x7E08: '📷', 0x7E09: '◆', 0x7E0A: 'Siri', 0xC1: 'MC', 0xC2: 'LP'}
     return short.get(kc, f'{kc:04X}')
+
+
+class CurveView(QWidget):
+    """Small plot of the game-controller response curve: travel 0–4 mm → axis 0–100 %."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setMinimumSize(200, 150)
+        self.points: list[tuple[int, int]] = []
+
+    def set_points(self, pts):
+        self.points = list(pts)
+        self.update()
+
+    def paintEvent(self, _e):
+        from PyQt6.QtCore import QPointF, QRectF
+        from PyQt6.QtGui import QPainter, QPen
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        r = QRectF(36, 8, self.width() - 60, self.height() - 30)
+        p.setPen(QPen(QColor('#4b6166'), 1))
+        p.setBrush(QColor('#11191b'))
+        p.drawRect(r)
+        p.setPen(QColor('#9fb4b6'))
+        for mm in range(5):
+            x = r.left() + r.width() * mm / 4
+            p.drawText(QRectF(x - 20, r.bottom() + 2, 40, 18), Qt.AlignmentFlag.AlignHCenter, f'{mm} mm')
+        for pc in (0, 50, 100):
+            y = r.bottom() - r.height() * pc / 100
+            p.drawText(QRectF(0, y - 9, 32, 18), Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, f'{pc}%')
+        if not self.points:
+            return
+        pts = [QPointF(r.left() + r.width() * x / 40, r.bottom() - r.height() * y / 127) for x, y in self.points]
+        pts.append(QPointF(r.right(), pts[-1].y()))           # stays at the last value down to the bottom
+        p.setPen(QPen(QColor('#18d6d6'), 2))
+        for a, b in zip(pts, pts[1:]):
+            p.drawLine(a, b)
+        p.setBrush(QColor('#18d6d6'))
+        for pt in pts[:-1]:
+            p.drawEllipse(pt, 4, 4)
 
 
 class TravelGauge(QWidget):

@@ -65,3 +65,31 @@ def test_terminal_question_detection():
     assert detect('Pokračovat [Ano/Ne]: ')[0] == 'anone'
     assert detect('\x1b[1m:: Replace foo? [Y/n] \x1b[0m')[1][0] == ('Y', 'yes')
     assert detect('downloading 50% [####]') is None
+
+
+def test_dks_packet_matches_profile_layout():
+    """set_dks sends what profile_set_adv_mode() copies into okmc_config_t; parse_he_profile reads it back."""
+    from keyboardlight.devices.keychron import Keychron
+    sent = []
+    dev = Keychron.__new__(Keychron)
+    dev.xfer = lambda data, **kw: (sent.append(bytes(data)), bytes(32))[1]
+    acts = [{'shallow_act': Keychron.DKS_PRESS, 'deep_deact': Keychron.DKS_RELEASE},
+            {'deep_act': Keychron.DKS_TAP, 'shallow_deact': Keychron.DKS_REPRESS}]
+    dev.set_dks(1, 3, 2, 5, 15, 35, [0x04, 0xE1], acts)
+    pkt = sent[0]
+    assert pkt[:7] == bytes([0xA9, 0x15, 1, Keychron.ADV_OKMC, 3, 2, 5])
+    data = pkt[2:]                                     # firmware's data[] starts after group/sub
+    assert list(data[5:9]) == [15, 15, 35, 35]
+    okmc = bytearray(19)
+    t = data[5] | data[6] << 6 | data[7] << 12 | data[8] << 18
+    okmc[0:3] = t.to_bytes(3, 'little')
+    okmc[3:19] = data[9:25]
+    rows, cols = 6, 21
+    raw = bytearray(980)
+    p = 4 + rows * cols * 4
+    raw[p:p + 19] = okmc
+    o = parse_he_profile(bytes(raw), rows, cols)['okmc'][0]
+    assert o['keycodes'] == [0x04, 0xE1, 0, 0]
+    assert (o['shallow_act'], o['deep_act']) == (15, 35)
+    assert o['actions'][0]['shallow_act'] == Keychron.DKS_PRESS and o['actions'][0]['deep_deact'] == Keychron.DKS_RELEASE
+    assert o['actions'][1]['deep_act'] == Keychron.DKS_TAP and o['actions'][1]['shallow_deact'] == Keychron.DKS_REPRESS
