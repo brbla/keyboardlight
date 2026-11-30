@@ -791,4 +791,8 @@ EN = {
     'kabelem nebo přes 2,4GHz přijímač.': 'The Keychron keyboard is connected over Bluetooth – that way it only '
                                           'sends keystrokes; it can be configured only by cable or through the '
                                           '2.4 GHz receiver.',
+    'Klávesnice je připojená přes 2,4GHz přijímač, ale na nastavení neodpovídá – její firmware konfiguraci '
+    'bezdrátově nepředává (nebo klávesnice spí). Připojte ji kabelem.':
+        'The keyboard is connected through the 2.4 GHz receiver but does not answer – its firmware does not pass '
+        'configuration over the air (or the keyboard is asleep). Connect it with a cable.',
 }

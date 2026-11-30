@@ -102,7 +102,13 @@ class Keychron:
                                 .format(path=self.path)) from e
         if self.pid not in MODELS:
             # receiver / Bluetooth: the keyboard reports its own VID/PID in the VIA protocol reply (bytes 3..6)
-            r = self.xfer([0x01])
+            try:
+                r = self.xfer([0x01])
+            except KeychronError:
+                self.close()
+                raise KeychronError(_('Klávesnice je připojená přes 2,4GHz přijímač, ale na nastavení neodpovídá – '
+                                      'její firmware konfiguraci bezdrátově nepředává (nebo klávesnice spí). '
+                                      'Připojte ji kabelem.')) from None
             if (r[3] << 8 | r[4]) == VID:
                 self.pid = r[5] << 8 | r[6]
         if self.pid not in MODELS:
