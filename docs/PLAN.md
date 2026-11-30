@@ -53,8 +53,11 @@ Hotovo:
 Další kroky:
 1. [x] Hlídač otázek ověřen na klávesnici ([Y/n], [A/n], [a/N], (yes/no)); doplněno (ano/ne).
 2. [ ] Ověřit Test stisku při mačkání (animace, mm) – zatím neověřeno vizuálně.
-3. [ ] Test přes 2,4GHz dongle a Bluetooth (udev pravidlo nainstalováno; při potížích `lsusb`).
-4. [ ] DKS editor, herní ovladač podrobně (osy, křivka), bezdrátové uspávání (0xA7 0x0B/0x0C).
+3. [ ] Test přes 2,4GHz dongle (udev pravidlo nainstalováno; při potížích `lsusb`). Bluetooth ověřen
+       2026-11-30: přes BT klávesnice nemá konfigurační rozhraní (FF60) – jen klávesy/média/myš; aplikace to hlásí.
+4. [x] DKS editor (záložka DKS), herní ovladač (osy/tlačítka, XInput, psaní, křivka), uspávání bez kabelu
+       (Osvětlení → Podsvícení). Zápisy ověřeny čtením zpět na neaktivním profilu; v praxi zatím nevyzkoušeno.
+   [x] Anglický překlad oddílů Keychron.
 5. [ ] Kalibrace spínačů po smazání bootmagicem (oddíl Magnetické spínače → Kalibrace).
 6. [ ] Popisný soubor pro usevia.app (VIA custom channel 0), docs/keychron-protocol.md, další modely Keychron
       (kompilace všech, netestované označit), Windows/macOS (hidapi).

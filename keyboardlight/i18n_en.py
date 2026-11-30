@@ -437,4 +437,358 @@ EN = {
     'Zóna {n}': 'Zone {n}',
     'Barva zóny {name}': 'Colour of zone {name}',
     'Přejmenovat zónu': 'Rename zone',
+
+    # ======== Keychron
+    # ---- command line / terminal highlighter
+    'Hotovo – platí v nově otevřených terminálech.': 'Done – applies to newly opened terminals.',
+    'spustí příkaz a při otázce [Y/n] rozsvítí klávesy odpovědí (Keychron s firmwarem KeyBoardLight)':
+        'runs the command and lights the answer keys at a [Y/n] question (Keychron with KeyBoardLight firmware)',
+    'zapne zvýrazňování otázek pro pacman, paru, yay, sudo… v shellu (fish, zsh, bash)':
+        'turns on question highlighting for pacman, paru, yay, sudo… in the shell (fish, zsh, bash)',
+    'vypne zvýrazňování otázek v shellu': 'turns off question highlighting in the shell',
+    'Klávesnice Keychron nenalezena.': 'Keychron keyboard not found.',
+    # ---- Keychron device errors
+    'ověření klávesy selhalo': 'key verification failed',
+    'přepnutí profilu selhalo': 'switching the profile failed',
+    'nastavení spínačů odmítnuto': 'switch settings rejected',
+    'nastavení pokročilého režimu odmítnuto': 'advanced mode setting rejected',
+    'nastavení SOCD odmítnuto': 'SOCD setting rejected',
+    'přejmenování profilu selhalo': 'renaming the profile failed',
+    'uložení profilu selhalo': 'saving the profile failed',
+    'obnovení profilu selhalo': 'resetting the profile failed',
+    'neplatná křivka': 'invalid curve',
+    'uložení křivky selhalo': 'saving the curve failed',
+    'nastavení herního ovladače selhalo': 'game controller setting failed',
+    'ověření režimu selhalo': 'mode verification failed',
+    'uložení režimu selhalo': 'saving the mode failed',
+    'přepnutí režimu selhalo': 'switching the mode failed',
+    'obnovení barev podle prstů selhalo': 'restoring finger colours failed',
+    'kalibrace: příkaz selhal': 'calibration: command failed',
+    'příliš krátký čas (podsvícení nejméně 5 s, uspání nejméně 1 min)':
+        'time too short (backlight at least 5 s, sleep at least 1 min)',
+    'uložení času uspání selhalo': 'saving the sleep time failed',
+    'makra': 'macros',
+    'zápis barev kláves selhal': 'writing key colours failed',
+    'Tento model Keychron zatím aplikace nezná (PID {pid}).': 'This Keychron model is not supported yet (PID {pid}).',
+    'Firmware nezná příkaz {cmd}': 'The firmware does not know command {cmd}',
+    'Klávesnice neodpověděla na příkaz {cmd}': 'The keyboard did not answer command {cmd}',
+    # ---- Keychron effects / modes
+    'Zhasnuto': 'Off',
+    'Jedna barva': 'Solid colour',
+    'Spirála': 'Spiral',
+    'Duhový cyklus': 'Rainbow cycle',
+    'Duha zleva doprava': 'Rainbow left to right',
+    'Duha shora dolů': 'Rainbow top to bottom',
+    'Duhová šipka': 'Rainbow chevron',
+    'Duha ze středu ven': 'Rainbow out from the centre',
+    'Duha ze středu – dvojitá': 'Rainbow from the centre – dual',
+    'Větrník': 'Pinwheel',
+    'Duhová spirála': 'Rainbow spiral',
+    'Dvojitý maják': 'Dual beacon',
+    'Duhový maják': 'Rainbow beacon',
+    'Barevné kapky': 'Colour raindrops',
+    'Pixelový déšť': 'Pixel rain',
+    'Tepelná mapa psaní': 'Typing heatmap',
+    'Digitální déšť': 'Digital rain',
+    'Reakce – široká': 'Reactive – wide',
+    'Reakce – kříž': 'Reactive – cross',
+    'Vlnky (duha)': 'Ripples (rainbow)',
+    'Mix efektů po zónách': 'Mixed effects by zone',
+    'Noc': 'Night',
+    'Učení': 'Learning',
+    # ---- keycodes
+    'Vypnout počítač': 'Power off',
+    'Uspat': 'Sleep',
+    'Prohlížeč – zpět': 'Browser – back',
+    'Prohlížeč – vpřed': 'Browser – forward',
+    'Obnovit stránku': 'Reload page',
+    'Podsvícení zap/vyp': 'Backlight on/off',
+    'Další efekt (Ctrl = další režim)': 'Next effect (Ctrl = next mode)',
+    'Předchozí efekt': 'Previous effect',
+    'Odstín +': 'Hue +',
+    'Odstín -': 'Hue -',
+    'Sytost +': 'Saturation +',
+    'Sytost -': 'Saturation -',
+    'Jas podsvícení +': 'Backlight brightness +',
+    'Jas podsvícení -': 'Backlight brightness -',
+    'Rychlost efektu +': 'Effect speed +',
+    'Rychlost efektu -': 'Effect speed -',
+    'Přehled úloh (Win)': 'Task view (Win)',
+    'Průzkumník souborů (Win)': 'File Explorer (Win)',
+    'Snímek obrazovky (Mac)': 'Screenshot (Mac)',
+    'Stav baterie': 'Battery level',
+    'NKRO zap/vyp': 'NKRO on/off',
+    'Průhledná (platí vrstva pod ní)': 'Transparent (the layer below applies)',
+    'Nic (vypnutá klávesa)': 'Nothing (key disabled)',
+    'Základní klávesy': 'Basic keys',
+    'Modifikátory': 'Modifiers',
+    'Média a systém': 'Media and system',
+    'Vrstvy (Fn)': 'Layers (Fn)',
+    'Speciální': 'Special',
+    'Držet = vrstva {n}': 'Hold = layer {n}',
+    'Přepnout vrstvu {n}': 'Toggle layer {n}',
+    'Držet = vrstva {n} ({name})': 'Hold = layer {n} ({name})',
+    'Přepnout vrstvu {n} ({name})': 'Toggle layer {n} ({name})',
+    'Makro {n}: {name}': 'Macro {n}: {name}',
+    # ---- DKS
+    '↓ 1. bod': '↓ 1st point',
+    '↓ 2. bod (dno)': '↓ 2nd point (bottom)',
+    '↑ zpět ze dna': '↑ back from bottom',
+    '↑ puštění': '↑ release',
+    'stisk (drží)': 'press (hold)',
+    'pustit': 'release',
+    'ťuknout': 'tap',
+    'pustit a znovu stisk': 'release and press again',
+    'Jedna klávesa může podle hloubky stisku posílat až 4 různé klávesy, např. lehký stisk = chůze, stisk až na dno '
+    '= běh. Vyberte jednu klávesu na obrázku, nastavte dva body a co se má stát s každou klávesou v každém okamžiku '
+    'stisku. Při úplném puštění se všechny klávesy uvolní. Platí pro profil zvolený na záložce Spínače.':
+        'One key can send up to 4 different keys depending on how deep it is pressed, e.g. light press = walk, press '
+        'to the bottom = run. Select one key in the picture, set the two points and what each key does at each moment '
+        'of the keystroke. All keys are released when the key is fully released. Applies to the profile chosen on '
+        'the Switches tab.',
+    '1. bod': '1st point',
+    '2. bod (dno)': '2nd point (bottom)',
+    'Klávesa': 'Key',
+    'Uložit DKS na vybranou klávesu': 'Save DKS to the selected key',
+    'Příklad: lehce = klávesa, na dno = Shift + klávesa': 'Example: light = key, bottom = Shift + key',
+    'Zrušit DKS na klávese': 'Remove DKS from the key',
+    'Vyberte na obrázku jednu klávesu.': 'Select one key in the picture.',
+    '2. bod musí být hlouběji než 1. bod.': 'The 2nd point must be deeper than the 1st point.',
+    'Zvolte aspoň jednu klávesu a akci.': 'Choose at least one key and action.',
+    'Klávesa {key}: má nastavené DKS.': 'Key {key}: has DKS set.',
+    'Klávesa {key}: zatím bez DKS.': 'Key {key}: no DKS yet.',
+    'Profil už má DKS na všech {n} klávesách.': 'The profile already has DKS on all {n} keys.',
+    # ---- game controller
+    'Levá páčka ←': 'Left stick ←',
+    'Levá páčka →': 'Left stick →',
+    'Levá páčka ↓': 'Left stick ↓',
+    'Levá páčka ↑': 'Left stick ↑',
+    'Levá spoušť (osa Z −)': 'Left trigger (Z axis −)',
+    'Pravá spoušť (osa Z +)': 'Right trigger (Z axis +)',
+    'Pravá páčka ←': 'Right stick ←',
+    'Pravá páčka →': 'Right stick →',
+    'Pravá páčka ↓': 'Right stick ↓',
+    'Pravá páčka ↑': 'Right stick ↑',
+    'Osa RZ −': 'RZ axis −',
+    'Osa RZ +': 'RZ axis +',
+    'Klávesy přiřazené hernímu ovladači posílají počítači plynulou hodnotu podle hloubky stisku – jako páčka nebo '
+    'spoušť na gamepadu. Vyberte klávesy na obrázku a zvolte funkci. Platí pro profil zvolený na záložce Spínače.':
+        'Keys assigned to the game controller send a smooth value by press depth – like a stick or trigger on a '
+        'gamepad. Select keys in the picture and choose a function. Applies to the profile chosen on the Switches tab.',
+    'Ovladač typu Xbox (XInput) – jinak obecný HID gamepad': 'Xbox-type controller (XInput) – otherwise a generic HID gamepad',
+    'Klávesy ovladače zároveň píšou jako obyčejné klávesy': 'Controller keys also type like normal keys',
+    'Funkce:': 'Function:',
+    'Přiřadit vybraným klávesám': 'Assign to selected keys',
+    'WASD = levá páčka': 'WASD = left stick',
+    'Zrušit na vybraných': 'Remove from selected',
+    'Tlačítko {n}': 'Button {n}',
+    'Křivka odezvy (společná pro všechny osy)': 'Response curve (shared by all axes)',
+    'Hloubka': 'Depth',
+    'Výchylka': 'Output',
+    'Bod {n}': 'Point {n}',
+    'Uložit křivku': 'Save curve',
+    'Výchozí': 'Default',
+    'Nastavení herního ovladače uloženo (typ ovladače se může změnit až po novém připojení klávesnice)':
+        'Game controller setting saved (the controller type may change only after reconnecting the keyboard)',
+    'Křivka': 'Curve',
+    'Hloubky bodů musí jít po sobě (bod 1 ≤ bod 2 ≤ …).': 'Point depths must be in order (point 1 ≤ point 2 ≤ …).',
+    'Křivka uložena do klávesnice': 'Curve saved to the keyboard',
+    'Vyberte klávesy na obrázku.': 'Select keys in the picture.',
+    # ---- SOCD
+    'Vyhrává hlouběji stisknutá': 'Deeper pressed wins',
+    'Jen hlouběji stisknutá (druhá se pustí)': 'Only the deeper pressed (the other is released)',
+    'Vyhrává poslední stisk (Snap Tap)': 'Last keystroke wins (Snap Tap)',
+    'Klávesa 1 má přednost': 'Key 1 has priority',
+    'Klávesa 2 má přednost': 'Key 2 has priority',
+    'Obě najednou = žádná (neutrál)': 'Both at once = none (neutral)',
+    'SOCD řeší současný stisk dvou protichůdných kláves (např. A + D ve hrách). Vyberte na obrázku dvě klávesy, '
+    'zvolte pravidlo a přidejte pár. Platí pro zvolený profil na záložce Spínače.':
+        'SOCD handles pressing two opposite keys at once (e.g. A + D in games). Select two keys in the picture, '
+        'choose a rule and add the pair. Applies to the profile chosen on the Switches tab.',
+    'Přidat pár z vybraných 2 kláves': 'Add a pair from the 2 selected keys',
+    'Odebrat vybraný pár': 'Remove the selected pair',
+    'Profil už má všech {n} párů.': 'The profile already has all {n} pairs.',
+    # ---- sections and tabs
+    'Mac': 'Mac',
+    'Mac + Fn': 'Mac + Fn',
+    'Windows': 'Windows',
+    'Windows + Fn': 'Windows + Fn',
+    'Režimy': 'Modes',
+    'Kontrolky': 'Indicators',
+    'DKS (více akcí)': 'DKS (multiple actions)',
+    'Herní ovladač': 'Game controller',
+    'Test stisku': 'Press test',
+    'Kalibrace': 'Calibration',
+    '💡  Osvětlení': '💡  Lighting',
+    '🧲  Magnetické spínače': '🧲  Magnetic switches',
+    '💾  Záloha a firmware': '💾  Backup and firmware',
+    # ---- lighting
+    'jas celé klávesnice': 'brightness of the whole keyboard',
+    'Uložit toto podsvícení jako režim:': 'Save this lighting as mode:',
+    'Uložit do režimu': 'Save to mode',
+    'efekt, jas, rychlost, barva a u vlastních barev i barvy kláves; režim se pak zapíná Ctrl + ☀ nebo na záložce '
+    'Režimy': 'effect, brightness, speed, colour and, with own colours, the key colours; the mode is then switched '
+              'with Ctrl + ☀ or on the Modes tab',
+    'Uložit': 'Save',
+    'Bez kabelu (2,4 GHz / Bluetooth): zhasnout podsvícení po': 'Without cable (2.4 GHz / Bluetooth): turn off the backlight after',
+    'nečinnosti, uspat klávesnici po': 'of inactivity, put the keyboard to sleep after',
+    'Časy pro provoz bez kabelu uloženy do klávesnice': 'Wireless timeouts saved to the keyboard',
+    'Jas jednotlivých kláves, režimy Den / Noc / Učení a vypínání kontrolek umí firmware KeyBoardLight – záložka '
+    '„Záloha a firmware“.': 'Per-key brightness, Day / Night / Learning modes and turning off indicators need the '
+                            'KeyBoardLight firmware – see “Backup and firmware”.',
+    'podsvícení vypnuté': 'backlight off',
+    'jas {p} %': 'brightness {p} %',
+    # ---- modes
+    'Režimy jsou uložené v klávesnici: přepínají se Ctrl + klávesou ☀ (vpravo nahoře) i bez aplikace. Klávesa ☀ sama '
+    'dál přepíná efekty jako dosud.': 'Modes are stored in the keyboard: switch them with Ctrl + the ☀ key (top right) '
+                                      'even without the app. The ☀ key alone still switches effects as before.',
+    'Přepínat režimy klávesou Ctrl + ☀': 'Switch modes with Ctrl + ☀',
+    'nepoužitý': 'unused',
+    'Přejmenovat režim': 'Rename mode',
+    'Režimy Den / Noc / Učení umí firmware KeyBoardLight – viz záložka „Záloha a firmware“.':
+        'Day / Night / Learning modes need the KeyBoardLight firmware – see “Backup and firmware”.',
+    'Tento režim nemá vlastní tabulku barev kláves (má ji režim Učení).':
+        'This mode has no own key colour table (the Learning mode has one).',
+    'Barvy podle prstů obnoveny': 'Finger colours restored',
+    'Přepnout na tento režim': 'Switch to this mode',
+    'Uložit současné podsvícení sem': 'Save the current lighting here',
+    'efekt, jas, rychlost, barva a u vlastních barev i barvy kláves – nastavte je na záložce Podsvícení':
+        'effect, brightness, speed, colour and, with own colours, the key colours – set them on the Lighting tab',
+    'Barvy podle prstů znovu': 'Finger colours again',
+    'obnoví vlastní barvy tohoto režimu na barvy podle prstů (psaní všemi deseti)':
+        "resets this mode's own colours to finger colours (touch typing)",
+    'Režim „{name}“ zapnut': 'Mode “{name}” switched on',
+    'Současné podsvícení uloženo do režimu „{name}“': 'Current lighting saved to mode “{name}”',
+    'Režim {n}': 'Mode {n}',
+    # ---- indicators
+    'Kontrolky Win / Mac svítí podle přepínače na boku': 'Win / Mac indicators follow the side switch',
+    'Kontrolky Caps Lock / Num Lock svítí': 'Caps Lock / Num Lock indicators light up',
+    'Caps Lock podbarví písmena a klávesu Caps Lock': 'Caps Lock tints the letters and the Caps Lock key',
+    'Barva…': 'Colour…',
+    'Num Lock podbarví numerickou část a klávesu Num Lock': 'Num Lock tints the numpad and the Num Lock key',
+    'Zvýrazňovat otázky v terminálu (pacman, paru, yay, sudo, apt…)':
+        'Highlight questions in the terminal (pacman, paru, yay, sudo, apt…)',
+    'při [Y/n], [A/n], (yes/no), (ano/ne) svítí souhlas zeleně a nesouhlas červeně, výchozí odpověď bliká s Enterem, '
+    'zbytek klávesnice se ztlumí na 20 %; po stisku se vše vrátí. Při zadávání hesla se podsvícení nemění. Platí v '
+    'nově otevřených terminálech.': 'at [Y/n], [A/n], (yes/no), (ano/ne) the “yes” key lights green and “no” red, the '
+                                    'default answer blinks with Enter, the rest of the keyboard dims to 20 %; '
+                                    'everything returns after a keypress. Password prompts leave the lighting alone. '
+                                    'Applies to newly opened terminals.',
+    'Barva podbarvení': 'Tint colour',
+    'Podbarvení funguje i při vypnutém podsvícení. Kontrolky Win/Mac mají jednu pevnou barvu (dioda), dají se jen '
+    'vypnout.': 'Tinting works even with the backlight off. The Win/Mac indicators have one fixed colour (an LED); '
+                'they can only be turned off.',
+    'Vypínání kontrolek a podbarvení umí firmware KeyBoardLight – viz záložka „Záloha a firmware“.':
+        'Turning off indicators and tinting need the KeyBoardLight firmware – see “Backup and firmware”.',
+    'Nastavení uloženo do klávesnice': 'Settings saved to the keyboard',
+    'Zvýrazňování otázek zapnuto – platí v nově otevřených terminálech':
+        'Question highlighting on – applies to newly opened terminals',
+    'Zvýrazňování otázek vypnuto': 'Question highlighting off',
+    # ---- calibration
+    'Začít kalibraci': 'Start calibration',
+    'Uložit a ukončit': 'Save and finish',
+    'Měřím klidovou polohu – nesahejte na klávesy…': 'Measuring the rest position – do not touch the keys…',
+    'Kalibrace magnetických spínačů: 1) nesahejte na klávesy a klikněte na Začít – změří se klidová poloha. 2) Pomalu '
+    'domáčkněte každou klávesu až na doraz; hotové klávesy se na obrázku zbarví zeleně. Po poslední klávese se '
+    'kalibrace sama uloží, nebo klikněte na Uložit. Stisky během kalibrace aplikace pohltí.':
+        'Magnetic switch calibration: 1) do not touch the keys and click Start – the rest position is measured. '
+        '2) Slowly press every key all the way down; finished keys turn green in the picture. After the last key the '
+        'calibration saves itself, or click Save. The app swallows keystrokes during calibration.',
+    'Domáčkněte každou klávesu: hotovo {n} z {total}': 'Press every key all the way: {n} of {total} done',
+    'Kalibrace uložena ({n} kláves domáčknuto).': 'Calibration saved ({n} keys pressed down).',
+    # ---- switches
+    'Pevný bod sepnutí': 'Fixed actuation point',
+    'Rapid trigger (sepne/uvolní při pohybu)': 'Rapid trigger (actuates/releases on movement)',
+    'Citlivost stisku / uvolnění': 'Press / release sensitivity',
+    'Celý profil (všechny klávesy bez vlastního nastavení)': 'Whole profile (all keys without their own setting)',
+    'Použít na celý profil': 'Apply to the whole profile',
+    'Vybrané klávesy': 'Selected keys',
+    'Vyberte klávesy na obrázku (obdélníkem, Ctrl/Shift přidává).':
+        'Select keys in the picture (drag a rectangle, Ctrl/Shift adds).',
+    'Zrušit pokročilý režim': 'Remove advanced mode',
+    'vypne Toggle / DKS / herní ovladač na vybraných klávesách': 'turns off Toggle / DKS / game controller on the selected keys',
+    'Přejmenovat profil': 'Rename profile',
+    'Sepnutí v hloubce': 'Actuation at depth',
+    'Profil:': 'Profile:',
+    'Zapnout tento profil': 'Activate this profile',
+    'na klávesnici také Fn + 1/2/3 podle modelu': 'on the keyboard also Fn + 1/2/3 depending on the model',
+    'Přejmenovat…': 'Rename…',
+    'Tovární nastavení profilu': 'Reset profile to factory settings',
+    'Na obrázku: hloubka sepnutí v mm, RT = rapid trigger, T = přepínač, DKS = více akcí podle hloubky (záložka DKS), '
+    '🎮 = herní ovladač (záložka Herní ovladač). Oranžový rámeček = klávesa má vlastní nastavení.':
+        'In the picture: actuation depth in mm, RT = rapid trigger, T = toggle, DKS = several actions by depth (DKS '
+        'tab), 🎮 = game controller (Game controller tab). Orange frame = the key has its own setting.',
+    'Použít na vybrané': 'Apply to selected',
+    'Jako celý profil': 'Same as whole profile',
+    'Přepínač (Toggle)': 'Toggle',
+    'Profil „{name}“ uložen do klávesnice': 'Profile “{name}” saved to the keyboard',
+    'Profil {n}': 'Profile {n}',
+    'Zapnut profil „{name}“': 'Profile “{name}” activated',
+    'Vrátit profil „{name}“ do továrního nastavení?': 'Reset profile “{name}” to factory settings?',
+    'aktivní': 'active',
+    'mezerník': 'space',
+    # ---- press test
+    'Mačkejte klávesy: na obrázku se klávesa „zaplňuje“ podle toho, jak hluboko je stisknutá; přerušovaná čára je '
+    'bod sepnutí. Zelená = ještě nesepnuto, oranžová = sepnuto – stejnou barvou se stisknutá klávesa rozsvítí i na '
+    'klávesnici. Kliknutím na klávesu ji zobrazíte vpravo podrobně. Během testu okno na klávesy nereaguje.':
+        'Press keys: in the picture a key “fills up” by how deep it is pressed; the dashed line is the actuation '
+        'point. Green = not actuated yet, orange = actuated – the pressed key lights up in the same colour on the '
+        'keyboard too. Click a key to show it in detail on the right. The window ignores keystrokes during the test.',
+    'sepnutí {mm:.1f} mm': 'actuation {mm:.1f} mm',
+    'rapid trigger: {a:.1f} / {b:.1f} mm': 'rapid trigger: {a:.1f} / {b:.1f} mm',
+    'Profil: {name}': 'Profile: {name}',
+    # ---- key map / macros
+    'Vrstva:': 'Layer:',
+    'Klikněte na klávesu na obrázku.': 'Click a key in the picture.',
+    'Fn vrstvy nechte u kláves, které nemají vlastní funkci, „průhledné“ – pak platí to, co je ve vrstvě pod nimi. '
+    'Přepínač na boku volí vrstvu Mac nebo Windows.': 'Leave keys without their own function “transparent” in the Fn '
+                                                      'layers – the layer below then applies. The side switch selects '
+                                                      'the Mac or Windows layer.',
+    'Vyberte klávesu na obrázku a funkci v seznamu': 'Select a key in the picture and a function in the list',
+    'Klávesa uložena do klávesnice': 'Key saved to the keyboard',
+    'Klávesa {key}: {what}': 'Key {key}: {what}',
+    'přepínač': 'switch',
+    'Makra uložena do klávesnice': 'Macros saved to the keyboard',
+    'V klávesnici nejsou uložená žádná makra.': 'There are no macros stored in the keyboard.',
+    'Makra jsou v klávesnici, ale zatím je nespouští žádná klávesa. Přiřaďte je v oddílu Klávesy: vyberte klávesu → '
+    'Funkce „Makra“ → makro → Použít.': 'The macros are in the keyboard but no key runs them yet. Assign them in the '
+                                        'Keys section: select a key → Function “Macros” → macro → Apply.',
+    'Nahradit makra v aplikaci makry z klávesnice (počet: {n})?':
+        'Replace the macros in the app with the macros from the keyboard ({n})?',
+    'Klávesnice pojme nejvýše {n} maker.': 'The keyboard holds at most {n} macros.',
+    'Makra se do klávesnice nevejdou: {err}': 'The macros do not fit into the keyboard: {err}',
+    # ---- backup and firmware
+    'tovární Keychron': 'factory Keychron',
+    'Vyberte firmware': 'Choose firmware',
+    'Firmware (*.bin)': 'Firmware (*.bin)',
+    'Klávesnice má tovární firmware: po potvrzení ji odpojte, držte Esc a znovu připojte kabel (přepínač na kabel). '
+    'POZOR: tím se smažou nastavení i kalibrace – před tím se zazálohují.':
+        'The keyboard has the factory firmware: after confirming, unplug it, hold Esc and plug the cable back in '
+        '(switch set to cable). WARNING: this erases the settings and calibration – they are backed up first.',
+    'Klávesnice se přepne do režimu nahrávání sama, nastavení zůstane. Nejdřív se zazálohuje.':
+        'The keyboard switches to update mode by itself and keeps its settings. It is backed up first.',
+    'Firmware nahrán': 'Firmware uploaded',
+    'kód {code}': 'code {code}',
+    'Klávesnice Keychron není připojená': 'Keychron keyboard is not connected',
+    'Klávesnice Keychron K10 HE není připojená.': 'Keychron K10 HE keyboard is not connected.',
+    'Nic se nelišilo': 'Nothing differed',
+    'Nahrát firmware': 'Upload firmware',
+    'Nahrát firmware…': 'Upload firmware…',
+    'Firmware jde nahrát jen kabelem: připojte klávesnici USB kabelem a přepínač dejte na kabel.':
+        'Firmware can only be uploaded over the cable: connect the keyboard with a USB cable and set the switch to cable.',
+    'KeyBoardLight (verze rozšíření {v})': 'KeyBoardLight (extension version {v})',
+    'Záloha obsahuje mapu kláves, makra, podsvícení, barvy kláves, HE profily a kalibraci; obnovit jde mapa kláves, '
+    'makra, podsvícení a barvy kláves. Nahrání firmwaru nejdřív zazálohuje celou paměť klávesnice a nastavení nesmaže '
+    '(s firmwarem KeyBoardLight se klávesnice přepne sama; s továrním firmwarem je třeba při připojení kabelu držet '
+    'Esc, což nastavení i kalibraci smaže).':
+        'A backup contains the key map, macros, lighting, key colours, HE profiles and calibration; the key map, '
+        'macros, lighting and key colours can be restored. Uploading firmware first backs up the whole keyboard memory '
+        'and keeps the settings (with the KeyBoardLight firmware the keyboard switches by itself; with the factory '
+        'firmware you have to hold Esc while plugging in the cable, which erases the settings and calibration).',
+    'Firmware {fw} – {kind}.': 'Firmware {fw} – {kind}.',
+    'Původní paměť: {p}': 'Original memory: {p}',
+    'Klávesnice Keychron je připojená přes Bluetooth – tím ale posílá jen stisky kláves, nastavovat ji jde jen '
+    'kabelem nebo přes 2,4GHz přijímač.': 'The Keychron keyboard is connected over Bluetooth – that way it only '
+                                          'sends keystrokes; it can be configured only by cable or through the '
+                                          '2.4 GHz receiver.',
 }

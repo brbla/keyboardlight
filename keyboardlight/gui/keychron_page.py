@@ -633,9 +633,10 @@ class KeychronPage(QWidget):
         g.addWidget(QLabel(_('Podbarvení funguje i při vypnutém podsvícení. Kontrolky Win/Mac mají jednu pevnou '
                              'barvu (dioda), dají se jen vypnout.'), objectName='hint', wordWrap=True), 5, 0, 1, 3)
         self.term_cb = QCheckBox(_('Zvýrazňovat otázky v terminálu (pacman, paru, yay, sudo, apt…)'))
-        self.term_cb.setToolTip(_('při [Y/n], [A/n], (yes/no) svítí souhlas zeleně a nesouhlas červeně, výchozí '
-                                  'odpověď bliká s Enterem, zbytek klávesnice se ztlumí na 20 %; po stisku se vše '
-                                  'vrátí. U hesla pro sudo svítí modře Enter. Platí v nově otevřených terminálech.'))
+        self.term_cb.setToolTip(_('při [Y/n], [A/n], (yes/no), (ano/ne) svítí souhlas zeleně a nesouhlas červeně, '
+                                  'výchozí odpověď bliká s Enterem, zbytek klávesnice se ztlumí na 20 %; po stisku se '
+                                  'vše vrátí. Při zadávání hesla se podsvícení nemění. Platí v nově otevřených '
+                                  'terminálech.'))
         self.term_cb.toggled.connect(self._term_toggled)
         g.addWidget(self.term_cb, 6, 0, 1, 3)
         g.setColumnStretch(1, 1)

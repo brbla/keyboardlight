@@ -16,6 +16,7 @@ from __future__ import annotations
 import glob
 import json
 import os
+import re
 import select
 import struct
 import time
@@ -36,7 +37,6 @@ class KeychronError(RuntimeError):
 def candidates() -> list[tuple[str, int, str]]:
     """[(/dev/hidrawN, usb/bt pid, how)] of every Keychron raw-HID interface (usage page 0xFF60), cable first.
     how = 'usb' (cable, a known keyboard PID), '2.4g' (Keychron receiver – another PID on USB) or 'bt'."""
-    import re
     rank = {'usb': 0, '2.4g': 1, 'bt': 2}
     out = []
     for p in sorted(glob.glob('/sys/class/hidraw/hidraw*')):
@@ -53,6 +53,17 @@ def candidates() -> list[tuple[str, int, str]]:
         how = 'bt' if m.group(1) == '0005' else ('usb' if pid in MODELS else '2.4g')
         out.append(('/dev/' + os.path.basename(p), pid, how))
     return sorted(out, key=lambda x: rank[x[2]])
+
+
+def bluetooth_without_config() -> bool:
+    """A Keychron is paired over Bluetooth but exposes no configuration interface (keys only)."""
+    for p in glob.glob('/sys/class/hidraw/hidraw*/device/uevent'):
+        try:
+            if re.search(rf'HID_ID=0005:0000{VID:04X}:', open(p).read()):
+                return True
+        except OSError:
+            pass
+    return False
 
 
 def find_hidraw() -> tuple[str, int] | None:
@@ -79,6 +90,9 @@ class Keychron:
     def __init__(self, path: str | None = None):
         found = [(path, 0x0EA0, 'usb')] if path else candidates()
         if not found:
+            if bluetooth_without_config():
+                raise KeychronError(_('Klávesnice Keychron je připojená přes Bluetooth – tím ale posílá jen stisky '
+                                      'kláves, nastavovat ji jde jen kabelem nebo přes 2,4GHz přijímač.'))
             raise KeychronError(_('Klávesnice Keychron nenalezena.'))
         self.path, self.pid, self.how = found[0]
         try:
