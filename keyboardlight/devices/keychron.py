@@ -130,7 +130,19 @@ class Keychron:
 
     # ---- transport ----------------------------------------------------------------------------------
     def xfer(self, payload, timeout: float = 1.0) -> bytes:
-        """Send one report, return the reply that echoes our command byte."""
+        """Send one report, return the reply that echoes our command byte. Through the 2.4 GHz receiver about
+        0.3 % of the replies get lost while typing – resend (all commands we use are idempotent)."""
+        if self.how == 'usb':
+            return self._xfer(payload, timeout)
+        for attempt in range(3):
+            try:
+                return self._xfer(payload, min(timeout, 0.4) if attempt < 2 else timeout)
+            except KeychronError:
+                if attempt == 2:
+                    raise
+        raise AssertionError('unreachable')
+
+    def _xfer(self, payload, timeout: float) -> bytes:
         payload = bytes(payload)
         wrapped = self.tunnel and payload[:1] == b'\xb0'
         if wrapped:
@@ -452,7 +464,7 @@ class Keychron:
     def kbl_info(self) -> dict | None:
         """None = stock firmware (no KeyBoardLight extensions)."""
         try:
-            r = self.xfer([0xB0, 0x01], timeout=0.5)
+            r = self._xfer([0xB0, 0x01], timeout=0.5)
         except KeychronError:      # the 2.4 GHz receiver drops unknown command ids – try the 0xA7 tunnel
             if self.how == 'usb':
                 return None
