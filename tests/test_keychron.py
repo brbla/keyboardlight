@@ -60,7 +60,7 @@ def test_terminal_question_detection():
     assert detect(':: Pokračovat v instalaci? [A/n] ') == ('letters', [('A', 'yes'), ('n', 'no')])
     assert detect('Remove? [y/N]: ') == ('letters', [('y', 'yes'), ('N', 'no')])
     assert detect('continue connecting (yes/no/[fingerprint])? ')[0] == 'yesno'
-    assert detect('[sudo] heslo pro x: ') == ('password', [])
+    assert detect('[sudo] heslo pro x: ') is None          # password prompts: lighting stays untouched
     assert detect('Opravdu smazat (ano/ne)? ') == ('anone', [('a', 'yes'), ('n', 'no')])
     assert detect('Pokračovat [Ano/Ne]: ')[0] == 'anone'
     assert detect('\x1b[1m:: Replace foo? [Y/n] \x1b[0m')[1][0] == ('Y', 'yes')

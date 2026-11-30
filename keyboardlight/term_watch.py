@@ -1,5 +1,5 @@
 """Terminal question highlighter: runs a command in a pseudo-terminal, passes everything through unchanged and,
-when the program waits for an answer like "[Y/n]", "[A/n]", "(yes/no)", "(ano/ne)" or a sudo password, lights the answer
+when the program waits for an answer like "[Y/n]", "[A/n]", "(yes/no)" or "(ano/ne)", lights the answer
 keys on a Keychron keyboard with the KeyBoardLight firmware: agree = bright green, disagree = bright red, the
 default answer blinks together with Enter, the rest of the keyboard is dimmed to 20 %. Pressing any key ends it
 and the keyboard returns to its own lighting (the highlight lives only in the keyboard's RAM).
@@ -25,7 +25,6 @@ import tty
 
 GREEN = (85, 255, 255)
 RED = (0, 255, 255)
-BLUE = (160, 255, 255)
 YELLOW = (43, 255, 255)
 YES_LETTERS = set('yYaAjJoOsS')          # yes / ano / ja / oui / sí
 NO_LETTERS = set('nN')
@@ -39,7 +38,6 @@ PATTERNS = [
     (re.compile(r'[(\[]\s*ano\s*/\s*ne\s*[)\]]\s*\??\s*:?\s*$', re.I), 'anone'),
     (re.compile(r'\[\s*([A-Za-z])\s*/\s*([A-Za-z])\s*\]\s*\??\s*:?\s*$'), 'letters'),
     (re.compile(r'\(\s*([A-Za-z])\s*/\s*([A-Za-z])\s*\)\s*\??\s*:?\s*$'), 'letters'),
-    (re.compile(r'(\[sudo\][^\n]*|\b(password|heslo)\b[^\n]*):\s*$', re.I), 'password'),
 ]
 
 
@@ -55,8 +53,6 @@ def detect(tail: str):
             return kind, [('y', 'yes'), ('n', 'no')]
         if kind == 'anone':
             return kind, [('a', 'yes'), ('n', 'no')]
-        if kind == 'password':
-            return kind, []
         letters = []
         for ch in m.groups():
             role = 'yes' if ch in YES_LETTERS else 'no' if ch in NO_LETTERS else 'other'
@@ -122,9 +118,7 @@ class Highlighter:
                 default_role = role
             colour = GREEN if role == 'yes' else RED if role == 'no' else YELLOW
             self.leds.append(([led], colour, is_default))
-        if kind == 'password':
-            self.leds.append((enter, BLUE, False))
-        elif default_role:
+        if default_role:
             self.leds.append((enter, GREEN if default_role == 'yes' else RED if default_role == 'no' else YELLOW, True))
         if not self.leds:
             return
