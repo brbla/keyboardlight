@@ -797,4 +797,5 @@ EN = {
         'configuration over the air (or the keyboard is asleep). Connect it with a cable.',
     'Baterie: nabíjí se (naposledy {pct} %)': 'Battery: charging (last {pct} %)',
     'Baterie: {pct} % (změřeno naposledy bez kabelu)': 'Battery: {pct} % (last measured without the cable)',
+    'Bluetooth – nastavení jen kabelem nebo 2,4 GHz': 'Bluetooth – settings only by cable or 2.4 GHz',
 }

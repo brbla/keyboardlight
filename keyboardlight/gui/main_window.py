@@ -290,7 +290,11 @@ class MainWindow(QMainWindow):
 
     def _update_battery(self):
         if hasattr(self, 'device_cb') and self.device_cb.currentData() == 'keychron':
-            self.battery_label.setText(self.keychron_page.battery_text() or '')
+            text = self.keychron_page.battery_text()
+            if text is None:                       # Bluetooth: no config interface, but BlueZ knows the battery
+                pct = battery.bluetooth_battery(battery.KEYCHRON_MODALIAS)
+                text = _('Baterie: {pct} %').format(pct=pct) if pct is not None else ''
+            self.battery_label.setText(text)
             self.battery_label.setToolTip('')
             return
         pct = battery.bluetooth_battery()
@@ -551,7 +555,12 @@ class MainWindow(QMainWindow):
             if ok:
                 self.statusBar().showMessage(_('Připojeno – nastavení načteno z klávesnice'), 4000)
             how = self._present.get(kind, 'usb') if hasattr(self, '_present') else 'usb'
-            self.dev_label.setText(self.NAMES[kind] + '\n' + (_(self._HOW[how]) if ok else _('– nepřipojeno –')))
+            state = _(self._HOW[how]) if ok else _('– nepřipojeno –')
+            if not ok and kind == 'keychron':
+                from keyboardlight.devices.keychron import bluetooth_without_config
+                if bluetooth_without_config():
+                    state = _('Bluetooth – nastavení jen kabelem nebo 2,4 GHz')
+            self.dev_label.setText(self.NAMES[kind] + '\n' + state)
             if kind == 'keychron':
                 self._update_battery()
                 keys = [k for k, _t in KeychronPage.SECTIONS]
