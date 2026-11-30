@@ -13,9 +13,9 @@ import os
 import threading
 import time
 
-from PyQt6.QtCore import QObject, Qt, QTimer, pyqtSignal
+from PyQt6.QtCore import QEvent, QObject, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QColor
-from PyQt6.QtWidgets import (QAbstractItemView, QCheckBox, QColorDialog, QComboBox, QDoubleSpinBox, QFileDialog,
+from PyQt6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QColorDialog, QComboBox, QDoubleSpinBox, QFileDialog,
                              QFrame, QGridLayout, QHBoxLayout, QInputDialog, QLabel, QListWidget, QListWidgetItem,
                              QMessageBox, QPlainTextEdit, QPushButton, QRadioButton, QSlider, QStackedWidget,
                              QTabWidget, QVBoxLayout, QWidget)
@@ -83,6 +83,9 @@ class KeychronPage(QWidget):
         self.he_current = 0
         self.keymap: list = []
         self._travel: dict[int, float] = {}
+        self._gauge_led: int | None = None      # key shown in the gauge; stays after release so it drops to 0
+        self._lit: dict[int, bool] = {}          # keys lit on the keyboard during the test: led -> actuated
+        self._lit_at = 0.0
 
         v = QVBoxLayout(self)
         v.setContentsMargins(0, 0, 0, 0)
@@ -138,8 +141,9 @@ class KeychronPage(QWidget):
         self.kbd.setVisible(view not in ('macros', 'backup'))
         if view == 'test':
             self._test_timer.start()
+            QApplication.instance().installEventFilter(self)
         else:
-            self._test_timer.stop()
+            self._test_stop()
         self.kbd.set_selected(set())
         self._refresh_kbd()
 
@@ -180,6 +184,7 @@ class KeychronPage(QWidget):
         self.key_bright.setVisible(bool(self.kbl))
 
     def close_device(self):
+        self._test_stop()
         if self.dev:
             self.dev.close()
         self.dev = None
@@ -1007,7 +1012,8 @@ class KeychronPage(QWidget):
         left = QVBoxLayout()
         left.addWidget(QLabel(_('Mačkejte klávesy: na obrázku se klávesa „zaplňuje“ podle toho, jak hluboko je '
                                 'stisknutá; přerušovaná čára je bod sepnutí. Zelená = ještě nesepnuto, oranžová = '
-                                'sepnuto. Kliknutím na klávesu ji zobrazíte vpravo podrobně.'),
+                                'sepnuto – stejnou barvou se stisknutá klávesa rozsvítí i na klávesnici. Kliknutím na klávesu '
+                                'ji zobrazíte vpravo podrobně. Během testu okno na klávesy nereaguje.'),
                           objectName='hint', wordWrap=True))
         self.test_info = QLabel('', objectName='hint', wordWrap=True)
         left.addWidget(self.test_info)
@@ -1024,6 +1030,45 @@ class KeychronPage(QWidget):
         k = prof['keys'][r][c]
         return k if k['mode'] else prof['global']
 
+    TEST_LIT = {False: (85, 255, 255), True: (21, 255, 255)}     # green = not actuated yet, orange = actuated
+
+    def _test_stop(self):
+        self._test_timer.stop()
+        QApplication.instance().removeEventFilter(self)
+        if self._lit and self.dev:
+            try:
+                self.dev.overlay_clear()
+            except (KeychronError, OSError):
+                pass
+        self._lit = {}
+
+    def eventFilter(self, obj, ev):
+        # during the travel test the keys are only being tested: Space/Enter must not press buttons in the window
+        if ev.type() in (QEvent.Type.KeyPress, QEvent.Type.KeyRelease, QEvent.Type.ShortcutOverride) \
+                and self._test_timer.isActive() and self.isActiveWindow():
+            return True
+        return False
+
+    def _test_light(self, travel: dict[int, float]):
+        """Light the pressed keys on the keyboard itself (KeyBoardLight firmware, RAM only, expires by itself)."""
+        lit = {}
+        for led, t in travel.items():
+            if led in L.MATRIX_OF_LED:
+                lit[led] = t >= self._key_cfg(*L.MATRIX_OF_LED[led])['act'] / 10
+        now = time.monotonic()
+        if lit == self._lit and (not lit or now - self._lit_at < 1.0):
+            return
+        if lit:
+            first = True
+            for state in (False, True):
+                leds = [led for led, a in lit.items() if a == state]
+                if leds:
+                    self.dev.overlay(leds, self.TEST_LIT[state], timeout_s=2.0, append=not first)
+                    first = False
+        else:
+            self.dev.overlay_clear()
+        self._lit, self._lit_at = lit, now
+
     def _test_poll(self):
         if not self.dev:
             return
@@ -1035,6 +1080,7 @@ class KeychronPage(QWidget):
                         led = L.LED_MAP[row][col]
                         if led != 0xFF and t > 0.02:
                             travel[led] = t
+                self._test_light(travel)
             else:                                                  # stock firmware: actuated keys + the selected one
                 r = self.dev.xfer([0x02, 0x03, 0])
                 keys = {(row, col) for row in range(L.ROWS) for col in range(L.COLS)
@@ -1049,8 +1095,9 @@ class KeychronPage(QWidget):
         self._travel = travel
         self._refresh_kbd()
         led = next(iter(self.kbd.selected), None)
-        if led is None and travel:
-            led = max(travel, key=travel.get)
+        if led is None:
+            led = max(travel, key=travel.get) if travel else self._gauge_led
+        self._gauge_led = led
         if led is not None and led in L.MATRIX_OF_LED:
             cfg = self._key_cfg(*L.MATRIX_OF_LED[led])
             self.gauge.set_state(L.KEY_BY_SLOT[led].label or _('mezerník'), travel.get(led, 0.0), cfg)
