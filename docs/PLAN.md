@@ -55,7 +55,7 @@ Další kroky:
 2. [ ] Ověřit Test stisku při mačkání (animace, mm) – zatím neověřeno vizuálně.
 3. [x] 2,4GHz přijímač (Keychron Link 3434:d030) – 2026-12-01: tovární firmware konfiguraci bezdrátově nepředává
        (2 chyby Keychronu ve `wireless.c`: překlep WILRESS + neexistující via_raw_hid_receive). Opraveno ve forku
-       (commit ac44c50 = připravený PR do Keychron/qmk_firmware 2025q3, lokálně větev `fix-wireless-raw-hid`), náš
+       (commit ac44c50; PR https://github.com/Keychron/qmk_firmware/pull/549, větev `fix-wireless-raw-hid`), náš
        firmware to má zapnuté. Navíc 6dd5f75: tester kláves přes přijímač ukazuje i klávesy v režimu DKS/herní
        ovladač (bez něj jen běžné klávesy) – do PR nezahrnuto, stav před opravou neověřen. Příkazy 0xB0 přijímač zahazuje → tunel 0xA7 0xB0. Ověřeno: čtení/zápis vše, test stisku,
        baterie (0xB0 0x0E). Při psaní se ~0,3 % odpovědí ztratí → aplikace opakuje.
