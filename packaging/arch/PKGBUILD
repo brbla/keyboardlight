@@ -1,12 +1,13 @@
 # Maintainer: brbla
 pkgname=keyboardlight
-pkgver=0.1.27
+pkgver=0.2.0
 pkgrel=1
-pkgdesc="Linux configurator for Yenkee YKB 30 Odyssey and AULA WIN68 HE keyboards: lighting, per-key colours, remapping, macros, profiles"
+pkgdesc="Linux configurator for Yenkee YKB 30 Odyssey, AULA WIN68 HE and Keychron K10 HE keyboards: lighting, per-key colours, remapping, macros, Hall-effect switches, profiles"
 arch=('any')
 url="https://github.com/brbla/keyboardlight"
 license=('MIT')
 depends=('python' 'python-pyqt6' 'libxkbcommon')
+optdepends=("dfu-util: Keychron firmware updates")
 makedepends=('git')
 install=keyboardlight.install
 source=("git+https://github.com/brbla/keyboardlight.git#tag=v${pkgver}")
