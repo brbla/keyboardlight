@@ -59,7 +59,11 @@ Další kroky:
        firmware to má zapnuté. Navíc 6dd5f75: tester kláves přes přijímač ukazuje i klávesy v režimu DKS/herní
        ovladač (bez něj jen běžné klávesy) – do PR nezahrnuto, stav před opravou neověřen. Příkazy 0xB0 přijímač zahazuje → tunel 0xA7 0xB0. Ověřeno: čtení/zápis vše, test stisku,
        baterie (0xB0 0x0E). Při psaní se ~0,3 % odpovědí ztratí → aplikace opakuje.
-       Bluetooth: konfigurační rozhraní chybí úplně (jen klávesy/média/myš). Baterie přes BT (BlueZ) – ověřit.
+       Bluetooth: konfigurační rozhraní chybí úplně (jen klávesy/média/myš). Baterie přes BT (BlueZ) – v aplikaci.
+       Hlídač otázek přes BT: kontrolky Kana (otázka) + Compose (ano = A), firmware sám rozsvítí ano/N/Enter;
+       pozice „y“ uložená v EEPROM (hlavička KBL, bajt 3). Ověřeno 2026-12-01 kabelem i přes BT (Y i A).
+       Pozor: firmware sestavený jiný den resetuje mapu kláves a makra (VIA magic = datum) → po nahrání se obnovují
+       ze zálohy automaticky.
 4. [x] DKS editor (záložka DKS), herní ovladač (osy/tlačítka, XInput, psaní, křivka), uspávání bez kabelu
        (Osvětlení → Podsvícení). Zápisy ověřeny čtením zpět na neaktivním profilu; v praxi zatím nevyzkoušeno.
    [x] Anglický překlad oddílů Keychron.
