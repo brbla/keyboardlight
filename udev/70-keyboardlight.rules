@@ -11,5 +11,7 @@ SUBSYSTEM=="hidraw", ATTRS{idVendor}=="3554", ATTRS{idProduct}=="fb35", MODE="06
 # Keychron QMK keyboards (VIA raw HID): cable / 2.4 GHz receiver (USB) and Bluetooth
 SUBSYSTEM=="hidraw", ATTRS{idVendor}=="3434", MODE="0660", TAG+="uaccess"
 SUBSYSTEM=="hidraw", KERNELS=="0005:3434:*", MODE="0660", TAG+="uaccess"
+# Keychron over Bluetooth: the terminal highlighter signals a question through the Kana / Compose LEDs
+SUBSYSTEM=="leds", KERNEL=="input*::kana|input*::compose", ATTRS{name}=="*Keychron*", RUN+="/bin/chmod 0666 /sys%p/brightness"
 # STM32 ROM bootloader (Keychron firmware update via dfu-util)
 SUBSYSTEM=="usb", ATTRS{idVendor}=="0483", ATTRS{idProduct}=="df11", TAG+="uaccess"

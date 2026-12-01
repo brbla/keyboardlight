@@ -4,6 +4,10 @@ keys on a Keychron keyboard with the KeyBoardLight firmware: agree = bright gree
 default answer blinks together with Enter, the rest of the keyboard is dimmed to 20 %. Pressing any key ends it
 and the keyboard returns to its own lighting (the highlight lives only in the keyboard's RAM).
 
+Over Bluetooth the keyboard has no configuration interface, so the question is signalled through the Kana and
+Compose keyboard LEDs instead (Kana = question, Compose = "yes" is A rather than Y); the firmware then lights Y or A,
+N and Enter itself (no blinking default). Writing those LEDs needs the udev rule from udev/70-keyboardlight.rules.
+
 Only the program's OUTPUT is inspected – keystrokes are forwarded, never stored or logged.
 
 Usage:  keyboardlight --watch -- pacman -Syu
@@ -71,6 +75,7 @@ class Highlighter:
         self.active = False
         self.last = 0.0
         self.leds: list[tuple[list[int], tuple, bool]] = []
+        self.bt_active = False
 
     def _open(self) -> bool:
         if self.dev:
@@ -91,9 +96,58 @@ class Highlighter:
                     self.led_of_hid.setdefault(kc, led)
             self.char_hid = self._char_table()
             self.dev = dev
+            self._sync_yes_key()
             return True
         except Exception:      # no keyboard / no access / stock firmware – the command must still work
             return False
+
+    def _sync_yes_key(self):
+        """Tell the firmware where 'y' is in this layout, for questions signalled over Bluetooth (EEPROM, only when
+        it changed)."""
+        try:
+            info = self.dev.kbl_info() or {}
+            led = self.led_of_hid.get(self.char_hid.get('y', -1))
+            if info.get('caps', 0) & 0x40 and led is not None and self.dev.yes_key() != led:
+                self.dev.set_yes_key(led)
+        except Exception:
+            pass
+
+    @staticmethod
+    def bluetooth_leds() -> dict[str, str] | None:
+        """sysfs brightness files of the Kana / Compose LEDs of a Keychron K10 HE connected over Bluetooth."""
+        import glob
+        for kana in glob.glob('/sys/class/leds/input*::kana'):
+            base = os.path.dirname(kana)
+            try:
+                dev = os.path.realpath(kana + '/device')
+                name = open(dev + '/name').read()
+                bus = open(dev + '/id/bustype').read().strip()
+            except OSError:
+                continue
+            if 'K10 HE' not in name or bus != '0005':
+                continue
+            compose = os.path.join(base, os.path.basename(kana).replace('::kana', '::compose'))
+            files = {'kana': kana + '/brightness', 'compose': compose + '/brightness'}
+            if all(os.access(f, os.W_OK) for f in files.values()):
+                return files
+        return None
+
+    @staticmethod
+    def _write_led(path: str, on: bool):
+        with open(path, 'w') as f:
+            f.write('1' if on else '0')
+
+    def _show_bluetooth(self, letters) -> None:
+        leds = self.bluetooth_leds()
+        yes = next((ch.lower() for ch, role in letters if role == 'yes'), None)
+        if not leds or yes not in ('y', 'a'):
+            return
+        try:
+            self._write_led(leds['compose'], yes == 'a')
+            self._write_led(leds['kana'], True)
+            self.bt_active = True
+        except OSError:
+            pass
 
     @staticmethod
     def _char_table() -> dict[str, int]:
@@ -105,6 +159,7 @@ class Highlighter:
 
     def show(self, kind: str, letters):
         if not self._open():
+            self._show_bluetooth(letters)
             return
         self.leds = []
         enter = [led for led in (self.led_of_hid.get(0x28), self.led_of_hid.get(0x58)) if led is not None]
@@ -147,6 +202,15 @@ class Highlighter:
             except Exception:
                 pass
         self.active = False
+        if self.bt_active:
+            self.bt_active = False
+            leds = self.bluetooth_leds()
+            if leds:
+                try:
+                    self._write_led(leds['kana'], False)
+                    self._write_led(leds['compose'], False)
+                except OSError:
+                    pass
 
     def close(self):
         self.clear()

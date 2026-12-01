@@ -536,6 +536,14 @@ class Keychron:
             self._kc(0xB0, 0x09, flags, *hsv, t, len(part), *part)
             first = False
 
+    def yes_key(self) -> int:
+        """KeyBoardLight firmware (caps bit 6): LED of the key typing 'y' (0 = the firmware looks for KC_Y)."""
+        return self._kc(0xB0, 0x10)[3]
+
+    def set_yes_key(self, led: int) -> None:
+        if self._kc(0xB0, 0x0F, led)[2] != 0:
+            raise KeychronError('set yes key failed')
+
     TRANSPORTS = {1: 'usb', 2: 'bt', 4: '2.4g'}
 
     def battery(self) -> dict | None:
@@ -651,11 +659,15 @@ def full_backup(dev: Keychron, out_path: str | None = None) -> str:
     return out_path
 
 
-def restore(dev: Keychron, path: str) -> list[str]:
+def restore(dev: Keychron, path: str, only_via: bool = False) -> list[str]:
     """Write back what differs from a full_backup() file: key map, macros, lighting, per-key colours.
-    HE profiles and calibration are not restorable this way (the firmware has no raw write for them)."""
+    HE profiles and calibration are not restorable this way (the firmware has no raw write for them).
+    only_via: just the key map and macros – a firmware built on another day resets those two (QMK keeps a VIA
+    "magic" derived from the build date), everything else survives a flash."""
     data = json.load(open(path, encoding='utf-8'))
     done = []
+    if only_via:
+        data = {k: data[k] for k in ('keymap', 'macros') if k in data}
     if data.get('keymap') and dev.read_keymap() != data['keymap']:
         dev.write_keymap(data['keymap'])
         done.append(_('mapa kláves'))

@@ -1658,6 +1658,7 @@ class KeychronPage(QWidget):
                 worker.finished.emit(str(e))
 
         self._flash_worker = worker
+        self._flash_backup = backup
         threading.Thread(target=run, daemon=True).start()
 
     def _flash_done(self, err: str):
@@ -1668,7 +1669,12 @@ class KeychronPage(QWidget):
             if self.connect_device():
                 break
             time.sleep(0.5)
-        self.status(_('Firmware nahrán'))
+        # a build from another day resets the key map and macros (QMK's VIA magic is the build date)
+        done = self._guard(restore, self.dev, self._flash_backup, only_via=True) if self.dev else None
+        if done:
+            self._read_labels()
+            self._load_ui()
+        self.status(_('Firmware nahrán') + (' – ' + _('obnoveno: {what}').format(what=', '.join(done)) if done else ''))
 
 
 # ---------------------------------------------------------------------- QMK keycodes for the key map editor
