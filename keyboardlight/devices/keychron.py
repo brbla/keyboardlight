@@ -140,7 +140,13 @@ class Keychron:
             except KeychronError:
                 if attempt == 2:
                     raise
+                time.sleep(0.15)          # a late reply to this request would be taken for the next one –
+                self._drain()             # let it arrive and throw it away before resending
         raise AssertionError('unreachable')
+
+    def _drain(self):
+        while select.select([self.fd], [], [], 0)[0]:
+            os.read(self.fd, REPORT)
 
     def _xfer(self, payload, timeout: float) -> bytes:
         payload = bytes(payload)
@@ -149,18 +155,21 @@ class Keychron:
             if len(payload) >= REPORT:
                 raise KeychronError(f'tunnelled command too long ({len(payload)} B)')
             payload = b'\xa7' + payload
-        while select.select([self.fd], [], [], 0)[0]:
-            os.read(self.fd, REPORT)
+        self._drain()
         os.write(self.fd, b'\0' + payload.ljust(REPORT, b'\0'))
+        # Keychron groups (and the tunnel) echo group + sub-command: match both, not only the first byte
+        key = payload[:2] if payload[:1] in (b'\xa7', b'\xa8', b'\xa9') else payload[:1]
         deadline = time.monotonic() + timeout
         while True:
             r, _w, _x = select.select([self.fd], [], [], max(0.0, deadline - time.monotonic()))
             if not r:
                 raise KeychronError(_('Klávesnice neodpověděla na příkaz {cmd}').format(cmd=payload[:2].hex(' ')))
             rep = os.read(self.fd, REPORT)
-            if wrapped and rep[:1] == b'\xa7' and rep[1:2] in (b'\xb0', b'\xff'):
-                return rep[1:] + b'\0'           # back to the plain [0xB0, cmd, status, …] layout
-            if rep[:1] == payload[:1] or rep[:1] == b'\xff':
+            if wrapped:
+                if rep[:1] == b'\xa7' and rep[1:2] == b'\xff' or rep[:3] == b'\xa7\xb0' + payload[2:3]:
+                    return rep[1:] + b'\0'       # back to the plain [0xB0, cmd, status, …] layout
+                continue
+            if rep[:len(key)] == key or rep[:1] == b'\xff':
                 return rep
 
     def _kc(self, group: int, sub: int, *args) -> bytes:
@@ -450,7 +459,7 @@ class Keychron:
             r = self._kc(0xA8, 0x0A, start, len(chunk), *[x for c in chunk for x in c])
             if r[2] != 0:
                 raise KeychronError(_('zápis barev kláves selhal'))
-        if self.read_per_key_colors() != colors:
+        if self.read_per_key_colors() != colors and self.read_per_key_colors() != colors:   # 2nd read: radio
             raise KeychronError(_('ověření barev kláves selhalo'))
         if save:
             self.save_rgb()
