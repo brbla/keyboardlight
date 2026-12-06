@@ -21,12 +21,13 @@ class MacroPage(QFrame):
     loadRequested = pyqtSignal()          # read the macros stored in the keyboard
 
     def __init__(self, macros: list[Macro], persist, parent=None, encoder=None, mouse: bool = True,
-                 max_macros: int | None = None):
+                 max_macros: int | None = None, delay_per_char: bool = False):
         """encoder(macros) -> bytes for saveRequested (default: Odyssey block); mouse=False hides mouse clicks
         (QMK macros can't click); max_macros limits how many macros the keyboard can hold."""
         super().__init__(parent)
         self.encoder = encoder or build_block
         self.max_macros = max_macros
+        self.delay_per_char = delay_per_char   # typed text: one delay per character (saves keyboard memory)
         self.setObjectName('panel')
         self.macros = macros
         self.persist = persist            # callable(list[Macro]) -> None
@@ -202,7 +203,8 @@ class MacroPage(QFrame):
 
     # ---------------------------------------------------------------- event ops
     def _insert_text(self):
-        evs, skipped = text_to_events(self.text_edit.text(), self.delay_spin.value(), self.layout_cb.currentData())
+        evs, skipped = text_to_events(self.text_edit.text(), self.delay_spin.value(), self.layout_cb.currentData(),
+                                      per_char=self.delay_per_char)
         if skipped:
             QMessageBox.information(self, _('Makra'), _('Tyto znaky makro neumí napsat a byly vynechány: {chars}').format(chars=skipped))
         if evs:

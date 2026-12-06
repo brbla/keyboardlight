@@ -10,6 +10,7 @@ import hashlib
 import json
 import os
 import struct
+import unicodedata
 from dataclasses import asdict, dataclass, field
 
 from keyboardlight.devices.odyssey_layout import HID_NAMES, MODIFIERS
@@ -135,6 +136,13 @@ def _cz(qwerty: bool) -> dict[str, tuple[int, int]]:
 
 
 BUILTIN = {'cz': _cz(False), 'cz:qwerty': _cz(True), 'us': _us()}   # fallback without libxkbcommon
+DEAD_ACUTE, DEAD_CARON, DEAD_RING = 0xFE51, 0xFE5A, 0xFE58
+_CZ_DEAD = {DEAD_ACUTE: (0x2E, 0), DEAD_CARON: (0x2E, SHIFT), DEAD_RING: (0x35, SHIFT)}
+BUILTIN_DEAD = {'cz': _CZ_DEAD, 'cz:qwerty': _CZ_DEAD, 'us': {}}
+# combining mark (what unicodedata NFD splits off) -> dead-key keysym that types it before the letter
+COMBINING_DEAD = {0x300: 0xFE50, 0x301: DEAD_ACUTE, 0x302: 0xFE52, 0x303: 0xFE53, 0x304: 0xFE54, 0x306: 0xFE55,
+                  0x307: 0xFE56, 0x308: 0xFE57, 0x30A: DEAD_RING, 0x30B: 0xFE59, 0x30C: DEAD_CARON, 0x327: 0xFE5B,
+                  0x328: 0xFE5C}
 COMMON_LAYOUTS = ['cz', 'cz:qwerty', 'sk', 'sk:qwerty', 'us', 'gb', 'de', 'at', 'pl', 'hu', 'fr', 'es', 'it',
                   'ua', 'ru']
 
@@ -147,26 +155,55 @@ def layout_table(key: str) -> dict[str, tuple[int, int]]:
     return table or BUILTIN.get(key) or BUILTIN['us']
 
 
+def dead_table(key: str) -> dict[int, tuple[int, int]]:
+    from keyboardlight import xkb_layout
+    lay, _sep, var = key.partition(':')
+    if xkb_layout.available() and xkb_layout.char_table(lay, var):
+        return xkb_layout.dead_keys(lay, var)
+    return BUILTIN_DEAD.get(key, {}) if key in BUILTIN else {}
+
+
+def char_strokes(ch: str, layout: str) -> list[tuple[int, int]] | None:
+    """Key strokes [(HID, mods)] typing `ch` in the OS layout: one key, or a dead key (accent) and the letter –
+    on Czech layouts Ě, Ó, Ď… exist only that way. None = the layout cannot type it."""
+    table = layout_table(layout)
+    if ch in table:
+        return [table[ch]]
+    parts = unicodedata.normalize('NFD', ch)
+    if len(parts) == 2 and parts[0] in table:
+        dead = dead_table(layout).get(COMBINING_DEAD.get(ord(parts[1]), -1))
+        if dead:
+            return [dead, table[parts[0]]]
+    return None
+
+
 def system_layout() -> str:
     from keyboardlight import xkb_layout
     lay, var = xkb_layout.system_layouts()[0]
     return f'{lay}:{var}' if var else lay
 
 
-def text_to_events(text: str, delay: int = 15, layout: str = 'us') -> tuple[list[MacroEvent], str]:
-    """Events typing `text` for the given OS layout. Returns (events, skipped characters)."""
-    table = layout_table(layout)
+def text_to_events(text: str, delay: int = 15, layout: str = 'us',
+                   per_char: bool = False) -> tuple[list[MacroEvent], str]:
+    """Events typing `text` for the given OS layout. Returns (events, skipped characters).
+    per_char=True: the delay only after each whole character (QMK stores every delay as extra bytes; without any
+    delay a key after an accented letter can overtake it while the desktop still composes the accent)."""
     evs, skipped = [], ''
     for ch in text:
-        if ch not in table:
+        strokes = char_strokes(ch, layout)
+        if strokes is None:
             skipped += ch
             continue
-        code, mods = table[ch]
-        if mods:
-            evs.append(MacroEvent(TYPE_MODS, mods, True, delay))
-        evs += [MacroEvent(TYPE_KEY, code, True, delay), MacroEvent(TYPE_KEY, code, False, delay)]
-        if mods:
-            evs.append(MacroEvent(TYPE_MODS, mods, False, delay))
+        first = len(evs)
+        for code, mods in strokes:
+            if mods:
+                evs.append(MacroEvent(TYPE_MODS, mods, True, delay))
+            evs += [MacroEvent(TYPE_KEY, code, True, delay), MacroEvent(TYPE_KEY, code, False, delay)]
+            if mods:
+                evs.append(MacroEvent(TYPE_MODS, mods, False, delay))
+        if per_char:
+            for e in evs[first:-1]:
+                e.delay = 0
     return evs, skipped
 
 

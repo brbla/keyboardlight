@@ -54,19 +54,28 @@ def available() -> bool:
     return _lib() is not None
 
 
+def _better(a: int, b: int | None) -> bool:
+    """Modifier mask a is preferable to b: fewer modifiers, and Shift before AltGr."""
+    return b is None or (bin(a).count('1'), a != SHIFT) < (bin(b).count('1'), b != SHIFT)
+
+
+DEAD_FIRST, DEAD_LAST = 0xFE50, 0xFE8C          # keysyms dead_grave .. dead_* (xkbcommon-keysyms.h)
+
+
 @functools.lru_cache(maxsize=32)
-def char_table(layout: str, variant: str = '') -> dict[str, tuple[int, int]]:
-    """{character: (HID usage, modifier mask)} for an xkb layout; empty dict if it cannot be compiled."""
+def _tables(layout: str, variant: str = '') -> tuple[dict[str, tuple[int, int]], dict[int, tuple[int, int]]]:
+    """({character: (HID, mods)}, {dead-key keysym: (HID, mods)}) for an xkb layout; empty if it cannot be compiled."""
     lib = _lib()
     if lib is None:
-        return {}
+        return {}, {}
     ctx = lib.xkb_context_new(0)
     names = _RuleNames(b'evdev', b'pc105', layout.encode(), variant.encode(), b'')
     km = lib.xkb_keymap_new_from_names(ctx, ctypes.byref(names), 0)
     table: dict[str, tuple[int, int]] = {}
+    dead: dict[int, tuple[int, int]] = {}
     if not km:
         lib.xkb_context_unref(ctx)
-        return table
+        return table, dead
     shift_bit = 1 << lib.xkb_keymap_mod_get_index(km, b'Shift')
     mod5 = lib.xkb_keymap_mod_get_index(km, b'Mod5')            # ISO_Level3_Shift (AltGr)
     altgr_bit = 1 << mod5 if mod5 < 32 else 0
@@ -79,10 +88,10 @@ def char_table(layout: str, variant: str = '') -> dict[str, tuple[int, int]]:
         for level in range(lib.xkb_keymap_num_levels_for_key(km, kc, 0)):
             if lib.xkb_keymap_key_get_syms_by_level(km, kc, 0, level, ctypes.byref(syms)) < 1:
                 continue
-            ch = lib.xkb_keysym_to_utf32(syms[0])
-            if not ch:
+            sym = syms[0]
+            ch = lib.xkb_keysym_to_utf32(sym)
+            if not ch and not DEAD_FIRST <= sym <= DEAD_LAST:
                 continue
-            ch = chr(ch)
             n = lib.xkb_keymap_key_get_mods_for_level(km, kc, 0, level, masks, len(masks))
             best = None
             for i in range(n):
@@ -90,18 +99,29 @@ def char_table(layout: str, variant: str = '') -> dict[str, tuple[int, int]]:
                 if m & ~(shift_bit | altgr_bit):
                     continue                                    # needs another modifier (Ctrl, Lock…) – skip
                 mods = (SHIFT if m & shift_bit else 0) | (ALTGR if m & altgr_bit else 0)
-                if best is None or (bin(mods).count('1'), mods != SHIFT) < (bin(best).count('1'), best != SHIFT):
+                if _better(mods, best):
                     best = mods
             if best is None:
                 continue
-            prev = table.get(ch)
-            if prev is None or (bin(best).count('1'), best != SHIFT) < (bin(prev[1]).count('1'), prev[1] != SHIFT):
-                table[ch] = (hid, best)
+            target, k = (table, chr(ch)) if ch else (dead, sym)
+            prev = target.get(k)
+            if prev is None or _better(best, prev[1]):
+                target[k] = (hid, best)
     for ch, code in (('\n', 0x28), ('\t', 0x2B)):
         table.setdefault(ch, (code, 0))
     lib.xkb_keymap_unref(km)
     lib.xkb_context_unref(ctx)
-    return table
+    return table, dead
+
+
+def char_table(layout: str, variant: str = '') -> dict[str, tuple[int, int]]:
+    """{character: (HID usage, modifier mask)} for an xkb layout; empty dict if it cannot be compiled."""
+    return _tables(layout, variant)[0]
+
+
+def dead_keys(layout: str, variant: str = '') -> dict[int, tuple[int, int]]:
+    """{dead-key keysym (0xFE50..): (HID usage, modifier mask)} – accents typed before the letter (Ě = ˇ then E)."""
+    return _tables(layout, variant)[1]
 
 
 def system_layouts() -> list[tuple[str, str]]:

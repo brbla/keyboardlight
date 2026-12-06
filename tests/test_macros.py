@@ -53,3 +53,25 @@ def test_other_layouts_via_xkb():
     de = xkb_layout.char_table('de')
     assert de['z'] == (0x1C, 0) and de['ä'][0] == 0x34 and de['@'] == (0x14, 0x40)
     assert xkb_layout.char_table('cz')['!'][1] == 0x02          # Shift preferred over AltGr
+
+
+def test_czech_capitals_via_dead_keys():
+    """Ě, Ó, Ď, Ů… exist on Czech layouts only as accent (dead key) + letter – with and without libxkbcommon."""
+    from unittest import mock
+    from keyboardlight import xkb_layout
+    from keyboardlight.devices.odyssey_macros import SHIFT, char_strokes
+    text = 'ěščřžýáíéůúóďťňĚŠČŘŽÝÁÍÉŮÚÓĎŤŇ'
+    for xkb in (True, False):
+        with mock.patch.object(xkb_layout, 'available', return_value=xkb and xkb_layout.available()):
+            for lay in ('cz', 'cz:qwerty'):
+                assert not text_to_events(text, 5, lay)[1]
+            assert char_strokes('Ě', 'cz') == [(0x2E, SHIFT), (0x08, SHIFT)]      # ˇ (Shift + key right of =), E
+            assert char_strokes('ó', 'cz') == [(0x2E, 0), (0x12, 0)]               # ´ then o
+            assert char_strokes('Ů', 'cz') == [(0x35, SHIFT), (0x18, SHIFT)]      # ° (Shift + ;) then U
+            assert char_strokes('ě', 'us') is None
+
+
+def test_delay_once_per_character():
+    evs, _ = text_to_events('Ěa', 20, 'cz', per_char=True)
+    assert [e.delay for e in evs].count(20) == 2 and evs[-1].delay == 20
+    assert all(e.delay == 20 for e in text_to_events('Ěa', 20, 'cz')[0])

@@ -117,7 +117,7 @@ class KeychronPage(QWidget):
         self.he_tabs.addTab(self._build_calib(), _('Kalibrace'))
         self.macro_page = MacroPage(keychron_macros.load(), keychron_macros.save,
                                     encoder=lambda ms: keychron_macros.encode(ms, self._macro_size()),
-                                    mouse=False, max_macros=keychron_macros.COUNT)
+                                    mouse=False, max_macros=keychron_macros.COUNT, delay_per_char=True)
         self.macro_page.saveRequested.connect(self._save_macros)
         self.macro_page.loadRequested.connect(self._load_macros)
         self.macro_page.macrosChanged.connect(self._fill_keycode_list)
