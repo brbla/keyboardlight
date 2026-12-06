@@ -286,3 +286,21 @@ def test_global_travel_refreshes_keys_with_zero_values():
     refreshed = [w[1] for w in sim.writes[1:] if w[0] == 0x14]
     masks = [int.from_bytes(bytes(a[6 + 3:9 + 3]), 'little') for a in refreshed]   # row 1
     assert any(m >> 1 & 1 for m in masks) and not any(m >> 2 & 1 for m in masks)
+
+
+def test_demo_keyboard_keeps_settings_in_memory():
+    from keyboardlight.devices.keychron_demo import DemoKeychron
+    from keyboardlight.devices.keychron import KeychronError
+    import pytest
+    d = DemoKeychron()
+    assert d.info().features & 0x08 and d.kbl_info()['caps'] & 0x10      # HE switches + KeyBoardLight firmware
+    assert len(d.read_keymap()) == d.layer_count() == 4 and len(d.read_per_key_colors()) == d.led_count()
+    d.set_dks(1, 2, 2, 0, 10, 30, [4, 0, 0, 0], [{'shallow_act': d.DKS_PRESS}])
+    k = d.he_profile(1)['keys'][2][2]
+    assert (k['adv'], k['adv_data']) == (3, 0) and d.he_profile(1)['okmc'][0]['keycodes'] == [4, 0, 0, 0]
+    d.activate_slot(0)
+    assert d.read_via_lighting()['effect'] == 0                            # the "Den" mode switches the light off
+    with pytest.raises(KeychronError):
+        d.set_calibration(d.CALIB_ZERO)
+    with pytest.raises(KeychronError):
+        d.xfer([0x01])

@@ -23,6 +23,7 @@ from PyQt6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QColorD
 from keyboardlight.devices import keychron_dfu, keychron_macros
 from keyboardlight.devices import keychron_layout as L
 from keyboardlight.devices.keychron import BACKUP_DIR, Keychron, KeychronError, full_backup, restore
+from keyboardlight.devices.keychron_demo import DemoKeychron
 from keyboardlight.devices.odyssey_layout import PRESET_COLORS
 from keyboardlight.gui.color_zones import ColorZonesPanel
 from keyboardlight.gui.keyboard_widget import KeyboardWidget
@@ -68,6 +69,7 @@ class KeychronPage(QWidget):
         super().__init__(parent)
         self.status = status
         self.dev: Keychron | None = None
+        self.demo = False
         self.kbl: dict | None = None
         self.light = {'brightness': 0, 'effect': 0, 'speed': 0, 'hue': 0, 'sat': 0}
         self.colors: list[tuple[int, int, int]] = [(0, 0, 0)] * len(L.KEYS)
@@ -89,6 +91,11 @@ class KeychronPage(QWidget):
 
         v = QVBoxLayout(self)
         v.setContentsMargins(0, 0, 0, 0)
+        self.demo_label = QLabel(_('Demo – klávesnice není připojená: vše si můžete vyzkoušet, nic se nezapisuje.'),
+                                 wordWrap=True)
+        self.demo_label.setStyleSheet('color: #ffd27a;')
+        self.demo_label.setVisible(False)
+        v.addWidget(self.demo_label)
         self.kbd = KeyboardWidget(keys=L.KEYS, width_u=L.WIDTH_U, height_u=L.HEIGHT_U)
         v.addWidget(self.kbd, 3)
         # sections = the buttons in the main window's sidebar; each may have sub-tabs
@@ -152,17 +159,22 @@ class KeychronPage(QWidget):
         self._refresh_kbd()
 
     # ================================================================== device
-    def connect_device(self) -> bool:
+    def connect_device(self, demo: bool = False) -> bool:
+        """demo=True: no keyboard – a simulated K10 HE in memory (nothing is written anywhere)."""
         self.close_device()
+        self.demo = demo
+        self.demo_label.setVisible(demo)
         try:
-            self.dev = Keychron()
+            self.dev = DemoKeychron() if demo else Keychron()
             self.info = self.dev.info()
             self.kbl = self.dev.kbl_info()
-            self._ensure_first_backup()
+            if not demo:
+                self._ensure_first_backup()
             self._read_all()
             self._read_labels()
         except (KeychronError, OSError) as e:
-            self.status(str(e))
+            if not demo:
+                self.status(str(e))
             self.close_device()
             self._update_firmware_ui()
             return False
@@ -216,6 +228,8 @@ class KeychronPage(QWidget):
         if self.dev:
             self.dev.close()
         self.dev = None
+        self.demo = False
+        self.demo_label.setVisible(False)
 
     def _read_all(self):
         self.light = self.dev.read_via_lighting()
@@ -233,7 +247,7 @@ class KeychronPage(QWidget):
             self.slots = [self.dev.kbl_slot(i) for i in range(self.kbl['slots'])]
 
     def _read_labels(self):
-        layer = self.dev.xfer([0xA3])[1]
+        layer = self.dev.default_layer()
         km = self.keymap = self.dev.read_keymap()
         self.base_layer = layer
         self.kbd.labels = {}
@@ -753,6 +767,9 @@ class KeychronPage(QWidget):
         return w
 
     def _calib_begin(self):
+        if self.demo:
+            self.status(_('Demo – tohle jde jen s připojenou klávesnicí'))
+            return
         if self._guard(self.dev.set_calibration if self.dev else None, Keychron.CALIB_ZERO) is None:
             return
         self._calib_running = True
@@ -1604,7 +1621,7 @@ class KeychronPage(QWidget):
         return w
 
     def _update_firmware_ui(self):
-        if not self.dev:
+        if not self.dev or self.demo:
             self.fw_lbl.setText(_('Klávesnice Keychron K10 HE není připojená.'))
             return
         kind = (_('KeyBoardLight (verze rozšíření {v})').format(v=self.kbl['version']) if self.kbl else
@@ -1615,6 +1632,9 @@ class KeychronPage(QWidget):
     def _backup_now(self):
         if not self.dev:
             return
+        if self.demo:
+            self.status(_('Demo – tohle jde jen s připojenou klávesnicí'))
+            return
         path = self._guard(full_backup, self.dev,
                            os.path.join(BACKUP_DIR, time.strftime('k10he_%Y%m%d_%H%M%S.json')))
         if path:
@@ -1622,6 +1642,9 @@ class KeychronPage(QWidget):
 
     def _restore(self):
         if not self.dev:
+            return
+        if self.demo:
+            self.status(_('Demo – tohle jde jen s připojenou klávesnicí'))
             return
         path, _f = QFileDialog.getOpenFileName(self, _('Vyberte zálohu'), BACKUP_DIR, 'JSON (*.json)')
         if not path:
@@ -1652,6 +1675,9 @@ class KeychronPage(QWidget):
 
     def _flash(self):
         if not self.dev:
+            return
+        if self.demo:
+            self.status(_('Demo – tohle jde jen s připojenou klávesnicí'))
             return
         if self.dev.how != 'usb':
             QMessageBox.information(self, _('Nahrát firmware'), _('Firmware jde nahrát jen kabelem: připojte '

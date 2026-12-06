@@ -844,4 +844,11 @@ EN = {
     'Záloha stavu před obnovou: {p}': 'Backup of the state before the restore: {p}',
     'zápis barevných zón selhal': 'writing the colour zones failed',
     'zápis tabulky barev selhal': 'writing the colour table failed',
+    # ---- Keychron demo
+    'Demo – klávesnice není připojená: vše si můžete vyzkoušet, nic se nezapisuje.': 'Demo – keyboard not connected: try everything here, nothing is written.',
+    'Demo – tohle jde jen s připojenou klávesnicí': 'Demo – this needs the keyboard connected',
+    'Demo – klávesnice není připojená': 'Demo – keyboard not connected',
+    'demo – nepřipojeno': 'demo – not connected',
+    'demo': 'demo',
+    'Psaní': 'Typing',
 }

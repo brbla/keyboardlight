@@ -18,4 +18,4 @@ keyboardlight = "keyboardlight.__main__:main"
 include = ["keyboardlight*"]
 
 [tool.setuptools.package-data]
-keyboardlight = ["resources/*.svg"]
+keyboardlight = ["resources/*.svg", "resources/*.json"]

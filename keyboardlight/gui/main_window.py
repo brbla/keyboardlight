@@ -497,16 +497,13 @@ class MainWindow(QMainWindow):
     NAMES = {'odyssey': 'Yenkee Odyssey', 'aula': 'AULA WIN68 HE', 'keychron': 'Keychron K10 HE'}
 
     def _update_device_list(self):
-        model = self.device_cb.model()
+        # a keyboard that is not connected stays selectable (Odyssey and Keychron then open as a demo)
         for i in range(self.device_cb.count()):
             kind = self.device_cb.itemData(i)
             name = self.NAMES[kind]
             how = self._present.get(kind)
             self.device_cb.setItemText(i, f'{name}  ●' if how else f'{name}  ○')
             self.device_cb.setItemData(i, _(self._HOW[how]) if how else _('nepřipojeno'), Qt.ItemDataRole.ToolTipRole)
-            item = model.item(i)
-            if item is not None:
-                item.setEnabled(bool(how) or kind == self.device_cb.currentData())
 
     def _check_hotplug(self):
         now = detect.connected()
@@ -554,8 +551,11 @@ class MainWindow(QMainWindow):
             ok = page.connect_device()
             if ok:
                 self.statusBar().showMessage(_('Připojeno – nastavení načteno z klávesnice'), 4000)
+            elif kind == 'keychron':
+                page.connect_device(demo=True)        # try it out without the keyboard; nothing is written
             how = self._present.get(kind, 'usb') if hasattr(self, '_present') else 'usb'
-            state = _(self._HOW[how]) if ok else _('– nepřipojeno –')
+            state = _(self._HOW[how]) if ok else (_('demo – nepřipojeno') if page is self.keychron_page
+                                                   and page.demo else _('– nepřipojeno –'))
             if not ok and kind == 'keychron':
                 from keyboardlight.devices.keychron import bluetooth_without_config
                 if bluetooth_without_config():
