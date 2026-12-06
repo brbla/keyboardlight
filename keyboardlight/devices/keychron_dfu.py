@@ -7,6 +7,7 @@ firmware + settings) is read into the backup folder; both parts are verified by 
 """
 from __future__ import annotations
 
+import glob
 import os
 import re
 import subprocess
@@ -31,8 +32,22 @@ def _run(args, log, check=True):
     return r
 
 
+def missing_tools() -> list[str]:
+    """Programs flashing needs that are not installed (checked before the keyboard is switched to the bootloader)."""
+    import shutil
+    return [] if shutil.which('dfu-util') else ['dfu-util']
+
+
 def dfu_present() -> bool:
-    return DFU in subprocess.run(['lsusb'], capture_output=True, text=True).stdout.lower()
+    """The STM32 ROM bootloader is on USB (sysfs – no lsusb needed)."""
+    vid, pid = DFU.split(':')
+    for d in glob.glob('/sys/bus/usb/devices/*'):
+        try:
+            if (open(d + '/idVendor').read().strip(), open(d + '/idProduct').read().strip()) == (vid, pid):
+                return True
+        except OSError:
+            continue
+    return False
 
 
 def flash_size(log=print) -> int:

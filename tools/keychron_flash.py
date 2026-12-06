@@ -27,6 +27,8 @@ def main():
     a = ap.parse_args()
     image = open(a.firmware, 'rb').read()
     dfu.check_image(image)
+    if dfu.missing_tools():
+        sys.exit('missing: ' + ', '.join(dfu.missing_tools()) + ' – install it first: sudo pacman -S dfu-util')
     backup = None
     if not dfu.dfu_present():
         from keyboardlight.devices.keychron import Keychron, full_backup

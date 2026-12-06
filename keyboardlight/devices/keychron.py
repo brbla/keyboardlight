@@ -99,8 +99,10 @@ class Keychron:
         try:
             self.fd = os.open(self.path, os.O_RDWR)
         except PermissionError as e:
-            raise KeychronError(_('Nemám přístup k {path} – chybí udev pravidlo (udev/70-keyboardlight.rules)')
-                                .format(path=self.path)) from e
+            err = KeychronError(_('Nemám přístup k {path} – chybí udev pravidlo (udev/70-keyboardlight.rules)')
+                     .format(path=self.path))
+            err.no_access = True          # the GUI offers to fix it
+            raise err from e
         if self.pid not in MODELS:
             # receiver / Bluetooth: the keyboard reports its own VID/PID in the VIA protocol reply (bytes 3..6)
             try:

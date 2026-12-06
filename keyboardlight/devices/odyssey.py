@@ -111,7 +111,10 @@ class Odyssey:
         try:
             self.fd = os.open(self.path, os.O_RDWR)
         except PermissionError as e:
-            raise OdysseyError(_('Nemám přístup k {path} – chybí udev pravidlo (udev/70-keyboardlight.rules)').format(path=self.path)) from e
+            err = OdysseyError(_('Nemám přístup k {path} – chybí udev pravidlo (udev/70-keyboardlight.rules)')
+                     .format(path=self.path))
+            err.no_access = True          # the GUI offers to fix it
+            raise err from e
         self._backed_up: set[str] = set()
         self.wireless = is_dongle(self.path)
         self.chunk = CHUNK_DONGLE if self.wireless else CHUNK

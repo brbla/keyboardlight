@@ -56,8 +56,10 @@ class Aula:
         try:
             self.fd = os.open(self.path, os.O_RDWR)
         except PermissionError as e:
-            raise AulaError(_('Nemám přístup k {path} – chybí udev pravidlo (udev/70-keyboardlight.rules)')
-                            .format(path=self.path)) from e
+            err = AulaError(_('Nemám přístup k {path} – chybí udev pravidlo (udev/70-keyboardlight.rules)')
+                     .format(path=self.path))
+            err.no_access = True          # the GUI offers to fix it
+            raise err from e
 
     def close(self):
         if self.fd is not None:

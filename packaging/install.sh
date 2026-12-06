@@ -23,6 +23,21 @@ curl -fsS --max-time 15 -o /dev/null https://github.com || fail \
   "Nejde se připojit k internetu (github.com). / Cannot reach github.com." \
   "  Zkontrolujte připojení a zkuste to znovu. / Check the network and try again."
 
+MISSING=$(pacman -T $DEPS 2>/dev/null | tr '\n' ' ')
+say "Co se stane / What will happen"
+if [ -n "$MISSING" ]; then
+  echo "  1. Doinstalují se chybějící balíčky / Missing packages are installed: $MISSING"
+else
+  echo "  1. Všechny potřebné balíčky už máte. / All required packages are installed."
+fi
+echo "     Zároveň se aktualizuje systém (pacman -Syu) – na Archu jediný bezpečný způsob instalace balíčků."
+echo "     The system is updated too (pacman -Syu) – the only safe way to install packages on Arch."
+echo "     pacman ukáže seznam a zeptá se. / pacman shows the list and asks."
+echo "  2. Stáhne se a nainstaluje KeyBoardLight z GitHubu. / KeyBoardLight is downloaded from GitHub and installed."
+echo "  Volitelné / optional: dfu-util (nahrání firmwaru Keychron) – aplikace ho nabídne, až bude potřeba."
+echo "                        (Keychron firmware updates – the app offers it when needed)."
+echo "  Heslo zadáváte vy (sudo). / You type the password (sudo)."
+
 say "Aktualizace systému a instalace závislostí / Updating the system and installing dependencies"
 echo "    sudo pacman -Syu --needed $DEPS"
 if ! sudo pacman -Syu --needed $DEPS; then
@@ -46,6 +61,9 @@ say "Instalace / Installing $(basename "$PKG")"
 sudo pacman -U --noconfirm "$PKG" || fail "Instalace selhala. / Installation failed." \
   "  Zkuste: / Try:  sudo pacman -U $PKG"
 rm -rf "$TMP"
+pacman -Q keyboardlight >/dev/null 2>&1 || fail "KeyBoardLight se nenainstaloval. / KeyBoardLight is not installed." \
+  "  Zkuste instalátor spustit znovu. / Run the installer again."
+[ -f /usr/lib/udev/rules.d/70-keyboardlight.rules ] || echo "  !! Chybí pravidlo udev – aplikace nabídne opravu. / The udev rule is missing – the app offers a fix."
 
 say "Hotovo! / Done!"
 echo "  1. Odpojte a znovu připojte klávesnici (kabel = přepínač TYP-C, přijímač = 2.4G)."

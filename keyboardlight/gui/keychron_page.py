@@ -25,6 +25,7 @@ from keyboardlight.devices import keychron_layout as L
 from keyboardlight.devices.keychron import BACKUP_DIR, Keychron, KeychronError, full_backup, restore
 from keyboardlight.devices.keychron_demo import DemoKeychron
 from keyboardlight.devices.odyssey_layout import PRESET_COLORS
+from keyboardlight.gui import fixes
 from keyboardlight.gui.color_zones import ColorZonesPanel
 from keyboardlight.gui.keyboard_widget import KeyboardWidget
 from keyboardlight.gui.macro_page import MacroPage
@@ -177,6 +178,8 @@ class KeychronPage(QWidget):
                 self.status(str(e))
             self.close_device()
             self._update_firmware_ui()
+            if getattr(e, 'no_access', False) and fixes.offer_access_fix(self, self.connect_device):
+                return True
             return False
         self._update_firmware_ui()
         self._apply_capabilities()
@@ -1678,6 +1681,10 @@ class KeychronPage(QWidget):
             return
         if self.demo:
             self.status(_('Demo – tohle jde jen s připojenou klávesnicí'))
+            return
+        missing = keychron_dfu.missing_tools()
+        if missing and not fixes.offer_programs(self, missing, ['dfu-util'],
+                                                _('Nahrání firmwaru potřebuje program dfu-util.')):
             return
         if self.dev.how != 'usb':
             QMessageBox.information(self, _('Nahrát firmware'), _('Firmware jde nahrát jen kabelem: připojte '

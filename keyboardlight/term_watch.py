@@ -229,6 +229,32 @@ def _copy_winsize(src: int, dst: int):
         pass
 
 
+class _Safe:
+    """The Highlighter behind a guard: any error in it switches the highlighting off and nothing else – the
+    wrapped command (sudo, pacman…) must keep running with its terminal whatever happens to the keyboard."""
+
+    def __init__(self):
+        try:
+            self._hl: Highlighter | None = Highlighter()
+        except Exception:                           # noqa: BLE001 – highlighting is optional
+            self._hl = None
+
+    def __getattr__(self, name):
+        def call(*a, **kw):
+            if self._hl is None:
+                return None
+            try:
+                return getattr(self._hl, name)(*a, **kw)
+            except Exception:                       # noqa: BLE001
+                hl, self._hl = self._hl, None
+                try:
+                    hl.close()
+                except Exception:                   # noqa: BLE001
+                    pass
+                return None
+        return call
+
+
 def run(argv: list[str]) -> int:
     if not argv:
         print('usage: keyboardlight --watch -- COMMAND [ARGS…]', file=sys.stderr)
@@ -246,7 +272,7 @@ def run(argv: list[str]) -> int:
     _copy_winsize(stdin, master)
     signal.signal(signal.SIGWINCH, lambda *_a: _copy_winsize(stdin, master))
     saved = termios.tcgetattr(stdin)
-    hl = Highlighter()
+    hl = _Safe()
     tail = ''
     last_out = time.monotonic()
     checked = True
@@ -295,32 +321,52 @@ WRAPPED = ['pacman', 'paru', 'yay', 'sudo', 'apt', 'dnf', 'zypper', 'brew']
 FISH_FILE = os.path.expanduser('~/.config/fish/conf.d/keyboardlight-watch.fish')
 SH_FILE = os.path.expanduser('~/.config/keyboardlight/watch.sh')
 MARK = '# keyboardlight terminal highlighter'
+VERSION_MARK = '# keyboardlight wrappers v2 (plain command when KeyBoardLight is gone)'
 
 
-def _launcher() -> str:
+def _launcher() -> tuple[str, str, str]:
+    """(command, fish test, sh test) – the tests check that KeyBoardLight is still there."""
+    import shlex
     import shutil
     pkg = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     if shutil.which('keyboardlight') and pkg.startswith('/usr'):
-        return 'keyboardlight'
-    return f'env PYTHONPATH={pkg} python3 -m keyboardlight'
+        return 'keyboardlight', 'command -q keyboardlight', 'command -v keyboardlight >/dev/null 2>&1'
+    q = shlex.quote(os.path.join(pkg, 'keyboardlight', '__main__.py'))
+    return f'env PYTHONPATH={shlex.quote(pkg)} python3 -m keyboardlight', f'test -f {q}', f'[ -f {q} ]'
+
+
+def _write_wrappers() -> list[str]:
+    """Each wrapper runs the plain command when KeyBoardLight was removed or moved – sudo and pacman must never
+    stop working because of us."""
+    launch, fish_test, sh_test = _launcher()
+    os.makedirs(os.path.dirname(FISH_FILE), exist_ok=True)
+    with open(FISH_FILE, 'w') as f:
+        f.write(f'{MARK} – remove this file to turn it off\n{VERSION_MARK}\n')
+        for cmd in WRAPPED:
+            f.write(f'function {cmd} --wraps {cmd}\n    if {fish_test}\n        {launch} --watch -- {cmd} $argv\n'
+                    f'    else\n        command {cmd} $argv\n    end\nend\n')
+    os.makedirs(os.path.dirname(SH_FILE), exist_ok=True)
+    with open(SH_FILE, 'w') as f:
+        f.write(f'{MARK}\n{VERSION_MARK}\n')
+        for cmd in WRAPPED:
+            f.write(f'{cmd}() {{ if {sh_test}; then {launch} --watch -- {cmd} "$@"; '
+                    f'else command {cmd} "$@"; fi; }}\n')
+    return [FISH_FILE, SH_FILE]
+
+
+def refresh_shell() -> None:
+    """Rewrite wrappers written by an older version (they had no fallback) – only our own two files."""
+    try:
+        old = [p for p in (FISH_FILE, SH_FILE) if os.path.exists(p) and VERSION_MARK not in open(p).read()]
+        if old:
+            _write_wrappers()
+    except OSError:
+        pass
 
 
 def install_shell() -> list[str]:
     """Write fish conf.d + a sourceable sh/zsh/bash file; add one line to ~/.zshrc / ~/.bashrc if they exist."""
-    launch = _launcher()
-    done = []
-    os.makedirs(os.path.dirname(FISH_FILE), exist_ok=True)
-    with open(FISH_FILE, 'w') as f:
-        f.write(f'{MARK} – remove this file to turn it off\n')
-        for cmd in WRAPPED:
-            f.write(f'function {cmd} --wraps {cmd}\n    {launch} --watch -- {cmd} $argv\nend\n')
-    done.append(FISH_FILE)
-    os.makedirs(os.path.dirname(SH_FILE), exist_ok=True)
-    with open(SH_FILE, 'w') as f:
-        f.write(f'{MARK}\n')
-        for cmd in WRAPPED:
-            f.write(f'{cmd}() {{ {launch} --watch -- {cmd} "$@"; }}\n')
-    done.append(SH_FILE)
+    done = _write_wrappers()
     for rc in ('~/.zshrc', '~/.bashrc'):
         rc = os.path.expanduser(rc)
         if os.path.exists(rc) and MARK not in open(rc).read():

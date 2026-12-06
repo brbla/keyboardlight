@@ -29,6 +29,7 @@ def main() -> int:
     # terminal highlighter: must stay fast and must not touch Qt – handled before anything else
     if len(sys.argv) > 1 and sys.argv[1] == '--watch':
         from keyboardlight import term_watch
+        term_watch.refresh_shell()
         rest = sys.argv[2:]
         return term_watch.run(rest[1:] if rest[:1] == ['--'] else rest)
     if len(sys.argv) > 1 and sys.argv[1] in ('--install-shell', '--uninstall-shell'):
@@ -89,6 +90,8 @@ def main() -> int:
         return 0
 
     import os
+    from keyboardlight import term_watch
+    term_watch.refresh_shell()               # wrappers from an older version: add the fallback to the plain command
     try:
         from PyQt6.QtGui import QIcon
         from PyQt6.QtWidgets import QApplication

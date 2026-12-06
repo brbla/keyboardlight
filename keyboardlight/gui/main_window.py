@@ -217,6 +217,9 @@ class MainWindow(QMainWindow):
                 self.statusBar().showMessage(str(e))
             self._enter_demo()
             self._update_battery()
+            if getattr(e, 'no_access', False):
+                from keyboardlight.gui import fixes
+                fixes.offer_access_fix(self, lambda: (self.connect_device(), not self.demo)[1])
             return
         self.demo = False
         self.demo_label.setVisible(False)

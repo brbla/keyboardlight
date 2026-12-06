@@ -66,6 +66,9 @@ class AulaPage(QWidget):
             if self.dev:
                 self.dev.close()
             self.dev = None
+            if getattr(e, 'no_access', False):
+                from keyboardlight.gui import fixes
+                return fixes.offer_access_fix(self, self.connect_device)
             return False
         self.info_lbl.setText(_('{name} – firmware {ver} ({build})').format(name=info.name, ver=info.version,
                                                                           build=info.build))

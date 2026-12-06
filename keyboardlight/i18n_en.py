@@ -851,4 +851,17 @@ EN = {
     'demo – nepřipojeno': 'demo – not connected',
     'demo': 'demo',
     'Psaní': 'Typing',
+    # ---- system fixes (udev rule, missing programs)
+    'Aplikace nemá přístup ke klávesnici: pravidlo (udev) je nainstalované, ale pro připojenou klávesnici se ještě nepoužilo – obvykle hned po instalaci.': 'The app has no access to the keyboard: the (udev) rule is installed but not applied to the connected keyboard yet – usual right after installing.',
+    'Aplikace nemá přístup ke klávesnici: v systému chybí její pravidlo (udev), nebo je zastaralé.': 'The app has no access to the keyboard: its (udev) rule is missing from the system or outdated.',
+    'Chybí: {what}.': 'Missing: {what}.',
+    'Doinstalovat teď? Systém se zeptá na heslo.': 'Install it now? The system will ask for your password.',
+    'Nahrání firmwaru potřebuje program dfu-util.': 'Uploading firmware needs the program dfu-util.',
+    'Nainstalujte balíček: {pkg}': 'Install the package: {pkg}',
+    'Oprava se nepovedla: {err}': 'The fix failed: {err}',
+    'Opravit teď? Systém se zeptá na heslo.': 'Fix it now? The system will ask for your password.',
+    'Pořád chybí: {what}.': 'Still missing: {what}.',
+    'Pravidlo je načtené, ale přístup pořád chybí. Odpojte a znovu připojte klávesnici a klikněte na „Znovu připojit“.': 'The rule is loaded but access is still missing. Unplug and re-plug the keyboard and click “Reconnect”.',
+    'Ručně v terminálu:': 'Manually in a terminal:',
+    'Spusťte v terminálu:': 'Run in a terminal:',
 }
