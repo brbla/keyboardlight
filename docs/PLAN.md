@@ -36,7 +36,8 @@ Stav k 2026-11-30.
 Firmware: fork https://github.com/brbla/keychron-qmk-keyboardlight (větev `keyboardlight`, lokálně
 `~/Dokumenty/git/keychron-qmk`, build `make keychron/k10_he/ansi:keychron ALLOW_WARNINGS=yes` s `.venv/bin` v PATH).
 Nahrávání: `tools/keychron_flash.py FIRMWARE.bin` (záloha HID + celé flash, sektor EEPROM se přeskočí,
-s firmwarem KeyBoardLight se klávesnice do DFU přepne sama – NIKDY ne Esc/bootmagic, ten maže EEPROM i kalibraci).
+s firmwarem KeyBoardLight se klávesnice do DFU přepne sama – Esc/bootmagic jen u továrního FW: maže mapu kláves, makra, nastavení KBL a podsvícení; kalibrace i HE profily
+přežijí – ověřeno 2026-12-06).
 Zálohy: `~/.local/share/keyboardlight/backups/keychron/`, sestavené firmwary `~/.local/share/keyboardlight/firmware/`.
 
 Hotovo:
@@ -49,6 +50,13 @@ Hotovo:
       test stisku (zaplňování kláves + ukazatel), kalibrace
 - [x] Klávesy (4 vrstvy, výběr funkce), makra (sdílený editor s Odyssey, formát VIA)
 - [x] Hlídač otázek v terminálu (`keyboardlight --watch -- CMD`, `--install-shell`) – ověřeno na klávesnici
+- [x] 2026-12-06 (0.3.0): úplná obnova ze zálohy (vše kromě kalibrace: HE profily přes setterové příkazy, aktivní
+      profil, zóny, kontrolky, režimy a tabulky barev KBL – protokol KBL 2 `0xB0 0x11/0x12`, jazyk, uspávání);
+      záloha před obnovou + návrat při chybě; ověřeno na klávesnici (změna 7 oblastí → obnova → záloha shodná).
+- [x] 2026-12-06 firmware: oprava překryvu EEPROM (číslo profilu na bajtu 1 = začátek kalibrace) – vlastní bajt na
+      konci kb datablocku, verze dat 0x34340104, jednorázová migrace (opraví bajt kalibrace z externí EEPROM).
+      Ověřeno: profil 2 + poškozený bajt Esc → po nahrání profil 2 a kalibrace beze změny. Upstream PR zatím ne.
+- [x] 2026-12-06 firmware: kontrolky Win/Mac režim „bliknou na 3 s“ (po zapnutí a po přepnutí) – ověřeno.
 
 Další kroky:
 1. [x] Hlídač otázek ověřen na klávesnici ([Y/n], [A/n], [a/N], (yes/no)); doplněno (ano/ne).
@@ -67,7 +75,9 @@ Další kroky:
 4. [x] DKS editor (záložka DKS), herní ovladač (osy/tlačítka, XInput, psaní, křivka), uspávání bez kabelu
        (Osvětlení → Podsvícení). Zápisy ověřeny čtením zpět na neaktivním profilu; v praxi zatím nevyzkoušeno.
    [x] Anglický překlad oddílů Keychron.
-5. [ ] Kalibrace spínačů po smazání bootmagicem (oddíl Magnetické spínače → Kalibrace).
+5. [x] 2026-12-06 ověřeno: Esc/bootmagic kalibraci NEMAŽE (načte se z externí EEPROM; 125/126 kláves shodných,
+       u jedné jen dopočtené měřítko) a HE profily ani RGB také zůstaly; smazala se mapa kláves, nastavení a režimy
+       KBL, tabulka barev Keychronu, uspávání. Obnova ze zálohy vrátila vše (nová záloha shodná). Texty sjednoceny.
 6. [ ] Popisný soubor pro usevia.app (VIA custom channel 0), docs/keychron-protocol.md, další modely Keychron
       (kompilace všech, netestované označit), Windows/macOS (hidapi).
 7. [x] Rozložení Czech Dvorak (cz dvorak-ucw, zkratka „dv“) v kxkbrc – po restartu KDE nabízí 3 rozložení (záloha ~/.local/share/keyboardlight/backups/kxkbrc.before_dvorak).

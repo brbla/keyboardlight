@@ -3,7 +3,8 @@
 
   1. (keyboard running) read-only HID backup of all settings
   2. wait for the DFU bootloader (KeyBoardLight firmware: jumps there by itself; stock: hold Esc while plugging in –
-     note that Esc/bootmagic ERASES the settings, incl. the HE calibration)
+     note that Esc/bootmagic erases the key map, macros and lighting settings; the HE calibration and profiles
+     survive – tested 2026-12-06)
   3. full flash backup, write sector 0 + rest separately, verify, start
 
 Usage: tools/keychron_flash.py FIRMWARE.bin [--no-hid-backup] [--wait SECONDS]

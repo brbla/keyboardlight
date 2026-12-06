@@ -27,7 +27,7 @@ Windows a bez Wine, vše se ukládá přímo do klávesnice.
 | **Profiles** | save named presets (e.g. *Day*, *Night*) and switch with one click or `keyboardlight --profile Night` (bind it to a hotkey or a timer) |
 | **Knob** | the knob always changes volume (fixed in firmware); one click under *More* makes **Ctrl + knob** change the screen brightness (KDE Plasma) |
 | **AULA WIN68 HE** | lighting effects, per-key colours, per-key actuation point and rapid trigger (sensitivity), SOCD pairs, automatic backup of the original settings and one-click restore, profiles |
-| **Keychron K10 HE** | lighting, per-key colours, colour zones; magnetic switches: 3 profiles, actuation point / rapid trigger per key, DKS (up to 4 keys by press depth), toggle, SOCD, game controller (axes, buttons, response curve), live press test, calibration; 4-layer key map, macros; wireless sleep times; full backup and firmware update – see [Keychron K10 HE](#keychron-k10-he) |
+| **Keychron K10 HE** | lighting, per-key colours, colour zones; magnetic switches: 3 profiles, actuation point / rapid trigger per key, DKS (up to 4 keys by press depth), toggle, SOCD, game controller (axes, buttons, response curve), live press test, calibration; 4-layer key map, macros; wireless sleep times; full backup and complete restore (everything except the calibration, incl. switch profiles) and firmware update – see [Keychron K10 HE](#keychron-k10-he) |
 | **Battery** | battery level shown in the app: Odyssey and Keychron over Bluetooth (BLE Battery Service), Keychron with the KeyBoardLight firmware also over the cable and the 2.4 GHz receiver |
 | **Auto-detect** | detects which keyboard is connected (cable, 2.4 GHz receiver, Bluetooth) at start and while running, and switches to the right settings |
 | **Languages** | English and Czech (follows the system language, switchable under *More*) |
@@ -100,15 +100,19 @@ protocol): lighting, per-key colours, Hall-effect profiles, key map and macros w
 The optional **KeyBoardLight firmware** ([brbla/keychron-qmk-keyboardlight](https://github.com/brbla/keychron-qmk-keyboardlight),
 branch `keyboardlight`, based on Keychron's `2025q3`) adds:
 - **lighting modes** Day / Night / Learning (finger colours for touch typing), switched with **Ctrl + ☀** or in the app
-- turning off the **Win/Mac and Caps/Num indicator LEDs**, tinting the letters while Caps Lock / the numpad while Num Lock is on
+- **Win/Mac indicator LEDs** on, off, or lit for 3 s only after power-on and when the side switch is moved; Caps/Num indicator LEDs on/off; tinting the letters while Caps Lock / the numpad while Num Lock is on
 - per-key brightness, a faster live press test, the **battery level** in the app
 - configuration through the **2.4 GHz receiver** (Keychron's stock firmware has this path but it cannot be compiled in – fix submitted as [Keychron/qmk_firmware#549](https://github.com/Keychron/qmk_firmware/pull/549))
 - the **terminal highlighter** (below)
+- a fix for a stock-firmware bug where selecting a switch profile overwrote a byte of the calibration (and saving the calibration overwrote the remembered profile); existing data are repaired once on the first start
+- backup and restore of its own settings, modes and colour tables
 
 Firmware updates go through *Backup and firmware* in the app (or `tools/keychron_flash.py`): the whole keyboard memory
 is backed up first, the KeyBoardLight firmware switches to the bootloader by itself and keeps all settings, and the
-key map and macros are restored automatically if the new build reset them. Never use Esc + plug-in (bootmagic) –
-it erases the settings **and the switch calibration**.
+key map and macros are restored automatically if the new build reset them. Avoid Esc + plug-in (bootmagic) unless
+the keyboard still has the stock firmware: it erases the key map, macros and lighting settings (tested: the switch
+calibration and the switch profiles survive – the calibration is reloaded from the separate EEPROM chip); the app then
+offers to restore everything from the backup it made before flashing.
 
 ### Terminal highlighter
 `keyboardlight --watch -- COMMAND` runs a command and, when it asks `[Y/n]`, `[A/n]`, `(yes/no)` or `(ano/ne)`, lights
@@ -160,10 +164,10 @@ Roadmap: [docs/PLAN.md](docs/PLAN.md).
 - **Knoflík:** otáčení mění vždy hlasitost (dáno firmwarem); jedním tlačítkem na stránce *Další* nastavíte, že **Ctrl + knoflík** mění jas obrazovky (KDE Plasma).
 
 **Keychron K10 HE**
-- Podsvícení, barvy kláves, barevné zóny; magnetické spínače: 3 profily, bod sepnutí a rapid trigger po klávesách, DKS (až 4 klávesy podle hloubky stisku), přepínač, SOCD, herní ovladač (osy, tlačítka, křivka), živý test stisku, kalibrace; mapa kláves ve 4 vrstvách, makra; uspávání bez kabelu; úplná záloha a nahrání firmwaru.
-- S továrním firmwarem funguje kabelem. **Firmware KeyBoardLight** ([brbla/keychron-qmk-keyboardlight](https://github.com/brbla/keychron-qmk-keyboardlight)) navíc umí režimy Den / Noc / Učení (**Ctrl + ☀**), vypnutí kontrolek Win/Mac a Caps/Num, podbarvení písmen při Caps Lock, jas jednotlivých kláves, stav baterie, nastavování **přes 2,4GHz přijímač** a zvýrazňování otázek v terminálu.
+- Podsvícení, barvy kláves, barevné zóny; magnetické spínače: 3 profily, bod sepnutí a rapid trigger po klávesách, DKS (až 4 klávesy podle hloubky stisku), přepínač, SOCD, herní ovladač (osy, tlačítka, křivka), živý test stisku, kalibrace; mapa kláves ve 4 vrstvách, makra; uspávání bez kabelu; úplná záloha a obnova všeho kromě kalibrace (včetně profilů spínačů) a nahrání firmwaru.
+- S továrním firmwarem funguje kabelem. **Firmware KeyBoardLight** ([brbla/keychron-qmk-keyboardlight](https://github.com/brbla/keychron-qmk-keyboardlight)) navíc umí režimy Den / Noc / Učení (**Ctrl + ☀**), kontrolky Win/Mac svítící, vypnuté nebo jen krátce bliknoucí po přepnutí, vypnutí kontrolek Caps/Num, podbarvení písmen při Caps Lock, jas jednotlivých kláves, stav baterie, nastavování **přes 2,4GHz přijímač**, zvýrazňování otázek v terminálu a opravu chyby továrního firmwaru, kdy výběr profilu spínačů přepisoval bajt kalibrace.
 - **Zvýrazňování otázek:** při `[Y/n]`, `[A/n]`, `(yes/no)`, `(ano/ne)` v terminálu svítí souhlas zeleně, nesouhlas červeně, výchozí odpověď bliká s Enterem. Zapíná se v *Osvětlení → Kontrolky*. Funguje kabelem, přes přijímač i přes Bluetooth (tam bez blikání).
-- Firmware nahrávejte jen z aplikace (*Záloha a firmware*) – nejdřív se zazálohuje celá paměť a nastavení zůstane. Nikdy nepoužívejte Esc při zapojení kabelu: smaže nastavení i kalibraci spínačů.
+- Firmware nahrávejte jen z aplikace (*Záloha a firmware*) – nejdřív se zazálohuje celá paměť a nastavení zůstane. Esc při zapojení kabelu použijte jen s továrním firmwarem: smaže mapu kláves, makra a nastavení podsvícení (kalibrace a profily spínačů zůstanou, ověřeno) a aplikace pak nabídne vrátit vše ze zálohy.
 
 **Instalace na CachyOS / Arch – instalátor (doporučeno)**
 Stáhněte **`install.sh`** z **[Releases](https://github.com/brbla/keyboardlight/releases/latest)** a spusťte:

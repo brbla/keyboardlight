@@ -178,7 +178,15 @@ class KeychronPage(QWidget):
         self.light_tabs.setTabVisible(1, bool(self.kbl))          # modes: KeyBoardLight firmware
         self.light_tabs.setTabVisible(2, bool(caps & 0x03) or bool(self.kbl and caps & 0x04))   # LEDs / tint
         self.has_he = he                                          # main window hides the section without HE
-        self.os_leds_cb.setVisible(bool(caps & 0x01))
+        self.os_leds_box.setVisible(bool(caps & 0x01))
+        brief = bool(caps & Keychron.KBL_C_OS_LEDS_BRIEF)        # "light up briefly" needs a newer firmware
+        if brief != (self.os_leds_cb.count() == 3):
+            self.os_leds_cb.blockSignals(True)
+            if brief:
+                self.os_leds_cb.insertItem(1, _('bliknou na 3 s po přepnutí'), 'brief')
+            else:
+                self.os_leds_cb.removeItem(self.os_leds_cb.findData('brief'))
+            self.os_leds_cb.blockSignals(False)
         self.lock_leds_cb.setVisible(bool(caps & 0x02))
         for wdg in (self.caps_tint_cb, self.caps_color_btn, self.num_tint_cb, self.num_color_btn):
             wdg.setVisible(bool(caps & 0x04))
@@ -627,9 +635,19 @@ class KeychronPage(QWidget):
         g = QGridLayout(w)
         self.leds_hint = QLabel('', objectName='hint', wordWrap=True)
         g.addWidget(self.leds_hint, 0, 0, 1, 3)
-        self.os_leds_cb = QCheckBox(_('Kontrolky Win / Mac svítí podle přepínače na boku'))
-        self.os_leds_cb.toggled.connect(lambda on: self._set_setting(os_leds=on))
-        g.addWidget(self.os_leds_cb, 1, 0, 1, 3)
+        self.os_leds_box = QWidget()
+        row = QHBoxLayout(self.os_leds_box)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.addWidget(QLabel(_('Kontrolky Win / Mac (podle přepínače na boku):')))
+        self.os_leds_cb = nav_only(QComboBox())
+        self.os_leds_cb.addItem(_('svítí'), 'on')
+        self.os_leds_cb.addItem(_('nesvítí'), 'off')
+        self.os_leds_cb.currentIndexChanged.connect(
+            lambda _i: self._set_setting(os_leds=self.os_leds_cb.currentData() == 'on',
+                                         os_leds_brief=self.os_leds_cb.currentData() == 'brief'))
+        row.addWidget(self.os_leds_cb)
+        row.addStretch(1)
+        g.addWidget(self.os_leds_box, 1, 0, 1, 3)
         self.lock_leds_cb = QCheckBox(_('Kontrolky Caps Lock / Num Lock svítí'))
         self.lock_leds_cb.toggled.connect(lambda on: self._set_setting(lock_leds=on))
         g.addWidget(self.lock_leds_cb, 2, 0, 1, 3)
@@ -646,7 +664,8 @@ class KeychronPage(QWidget):
         self.num_color_btn.clicked.connect(lambda: self._pick_tint('num_hsv'))
         g.addWidget(self.num_color_btn, 4, 2)
         g.addWidget(QLabel(_('Podbarvení funguje i při vypnutém podsvícení. Kontrolky Win/Mac mají jednu pevnou '
-                             'barvu (dioda), dají se jen vypnout.'), objectName='hint', wordWrap=True), 5, 0, 1, 3)
+                             'barvu (dioda) – můžou svítit, jen krátce bliknout po zapnutí a po přepnutí, nebo '
+                             'nesvítit vůbec.'), objectName='hint', wordWrap=True), 5, 0, 1, 3)
         self.term_cb = QCheckBox(_('Zvýrazňovat otázky v terminálu (pacman, paru, yay, sudo, apt…)'))
         self.term_cb.setToolTip(_('při [Y/n], [A/n], (yes/no), (ano/ne) svítí souhlas zeleně a nesouhlas červeně, '
                                   'výchozí odpověď bliká s Enterem, zbytek klávesnice se ztlumí na 20 %; po stisku se '
@@ -673,7 +692,11 @@ class KeychronPage(QWidget):
         self.term_cb.setChecked(term_watch.is_installed())
         self.term_cb.blockSignals(False)
         s = self.settings
-        for cb, key in ((self.os_leds_cb, 'os_leds'), (self.lock_leds_cb, 'lock_leds'),
+        mode = 'on' if s.get('os_leds') else 'brief' if s.get('os_leds_brief') else 'off'
+        self.os_leds_cb.blockSignals(True)
+        self.os_leds_cb.setCurrentIndex(self.os_leds_cb.findData(mode if self.os_leds_cb.findData(mode) >= 0 else 'off'))
+        self.os_leds_cb.blockSignals(False)
+        for cb, key in ((self.lock_leds_cb, 'lock_leds'),
                         (self.caps_tint_cb, 'caps_tint'), (self.num_tint_cb, 'num_tint')):
             cb.blockSignals(True)
             cb.setChecked(bool(s.get(key)))
@@ -1565,11 +1588,12 @@ class KeychronPage(QWidget):
             b = QPushButton(text)
             b.clicked.connect(fn)
             g.addWidget(b, 1, col)
-        g.addWidget(QLabel(_('Záloha obsahuje mapu kláves, makra, podsvícení, barvy kláves, HE profily a kalibraci; '
-                             'obnovit jde mapa kláves, makra, podsvícení a barvy kláves. Nahrání firmwaru nejdřív '
-                             'zazálohuje celou paměť klávesnice a nastavení nesmaže (s firmwarem KeyBoardLight se '
-                             'klávesnice přepne sama; s továrním firmwarem je třeba při připojení kabelu držet Esc, '
-                             'což nastavení i kalibraci smaže).') + '\n' + _('Zálohy: {dir}').format(dir=BACKUP_DIR),
+        g.addWidget(QLabel(_('Záloha obsahuje mapu kláves, makra, podsvícení, barvy kláves, profily spínačů a kalibraci; '
+                             'obnovit jde všechno kromě kalibrace (ta patří konkrétním spínačům – když je potřeba, '
+                             'spusťte ji znovu na záložce Kalibrace). Nahrání firmwaru nejdřív zazálohuje celou paměť '
+                             'klávesnice a nastavení nesmaže (s firmwarem KeyBoardLight se klávesnice přepne sama; '
+                             's továrním firmwarem je třeba při připojení kabelu držet Esc, což smaže část nastavení – '
+                             'kalibrace a profily spínačů zůstanou a aplikace pak nabídne vrátit vše ze zálohy).') + '\n' + _('Zálohy: {dir}').format(dir=BACKUP_DIR),
                            objectName='hint', wordWrap=True), 2, 0, 1, 4)
         self.flash_log = QPlainTextEdit(readOnly=True)
         self.flash_log.setMaximumHeight(120)
@@ -1602,13 +1626,29 @@ class KeychronPage(QWidget):
         path, _f = QFileDialog.getOpenFileName(self, _('Vyberte zálohu'), BACKUP_DIR, 'JSON (*.json)')
         if not path:
             return
-        done = self._guard(restore, self.dev, path)
-        if done is None:
+        # everything restore() may overwrite is saved first, so a failure (or a wrong file) can be undone
+        before = self._guard(full_backup, self.dev,
+                             os.path.join(BACKUP_DIR, time.strftime('k10he_%Y%m%d_%H%M%S_before_restore.json')))
+        if not before:
             return
-        self._read_all()
-        self._read_labels()
-        self._load_ui()
-        self.status(_('Obnoveno: {what}').format(what=', '.join(done)) if done else _('Nic se nelišilo'))
+        try:
+            done = restore(self.dev, path)
+        except (KeychronError, OSError) as e:
+            undo = ''
+            try:
+                restore(self.dev, before)
+                undo = _('Původní nastavení bylo vráceno.')
+            except (KeychronError, OSError) as e2:
+                undo = _('Vrátit původní nastavení se nepodařilo ({e}).').format(e=e2)
+            QMessageBox.warning(self, 'Keychron', _('Obnova ze zálohy selhala: {e}').format(e=e) + '\n\n' + undo
+                                + '\n' + _('Záloha stavu před obnovou: {p}').format(p=before))
+            done = None
+        finally:
+            self._read_all()                       # show what is really in the keyboard now, also after a failure
+            self._read_labels()
+            self._load_ui()
+        if done is not None:
+            self.status(_('Obnoveno: {what}').format(what=', '.join(done)) if done else _('Nic se nelišilo'))
 
     def _flash(self):
         if not self.dev:
@@ -1630,7 +1670,8 @@ class KeychronPage(QWidget):
             return
         if not self.kbl:
             msg = _('Klávesnice má tovární firmware: po potvrzení ji odpojte, držte Esc a znovu připojte kabel '
-                    '(přepínač na kabel). POZOR: tím se smažou nastavení i kalibrace – před tím se zazálohují.')
+                    '(přepínač na kabel). POZOR: tím se smaže část nastavení (mapa kláves, režimy, barvy…); kalibrace a '
+                    'profily spínačů zůstanou. Všechno se předem zazálohuje a po nahrání jde vrátit.')
         else:
             msg = _('Klávesnice se přepne do režimu nahrávání sama, nastavení zůstane. Nejdřív se zazálohuje.')
         if QMessageBox.question(self, _('Nahrát firmware'), msg + '\n\n' + os.path.basename(path)) != \
@@ -1659,6 +1700,7 @@ class KeychronPage(QWidget):
 
         self._flash_worker = worker
         self._flash_backup = backup
+        self._flash_from_stock = not self.kbl      # stock firmware: entering the bootloader (Esc) erases settings
         threading.Thread(target=run, daemon=True).start()
 
     def _flash_done(self, err: str):
@@ -1670,8 +1712,13 @@ class KeychronPage(QWidget):
                 break
             time.sleep(0.5)
         # a build from another day resets the key map and macros (QMK's VIA magic is the build date)
-        done = self._guard(restore, self.dev, self._flash_backup, only_via=True) if self.dev else None
+        full = bool(self.dev and getattr(self, '_flash_from_stock', False)) and QMessageBox.question(
+            self, _('Nahrát firmware'), _('Klávesnice měla tovární firmware a při vstupu do režimu nahrávání (Esc) '
+                                          'se její nastavení smazalo. Vrátit všechno ze zálohy pořízené před '
+                                          'nahráním?')) == QMessageBox.StandardButton.Yes
+        done = self._guard(restore, self.dev, self._flash_backup, only_via=not full) if self.dev else None
         if done:
+            self._read_all()
             self._read_labels()
             self._load_ui()
         self.status(_('Firmware nahrán') + (' – ' + _('obnoveno: {what}').format(what=', '.join(done)) if done else ''))

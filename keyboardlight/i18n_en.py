@@ -661,7 +661,10 @@ EN = {
     'Současné podsvícení uloženo do režimu „{name}“': 'Current lighting saved to mode “{name}”',
     'Režim {n}': 'Mode {n}',
     # ---- indicators
-    'Kontrolky Win / Mac svítí podle přepínače na boku': 'Win / Mac indicators follow the side switch',
+    'Kontrolky Win / Mac (podle přepínače na boku):': 'Win / Mac indicators (follow the side switch):',
+    'svítí': 'stay on',
+    'nesvítí': 'off',
+    'bliknou na 3 s po přepnutí': 'light up for 3 s when switched',
     'Kontrolky Caps Lock / Num Lock svítí': 'Caps Lock / Num Lock indicators light up',
     'Caps Lock podbarví písmena a klávesu Caps Lock': 'Caps Lock tints the letters and the Caps Lock key',
     'Barva…': 'Colour…',
@@ -675,9 +678,10 @@ EN = {
                                     'everything returns after a keypress. Password prompts leave the lighting alone. '
                                     'Applies to newly opened terminals.',
     'Barva podbarvení': 'Tint colour',
-    'Podbarvení funguje i při vypnutém podsvícení. Kontrolky Win/Mac mají jednu pevnou barvu (dioda), dají se jen '
-    'vypnout.': 'Tinting works even with the backlight off. The Win/Mac indicators have one fixed colour (an LED); '
-                'they can only be turned off.',
+    'Podbarvení funguje i při vypnutém podsvícení. Kontrolky Win/Mac mají jednu pevnou barvu (dioda) – můžou svítit, '
+    'jen krátce bliknout po zapnutí a po přepnutí, nebo nesvítit vůbec.':
+        'Tinting works even with the backlight off. The Win/Mac indicators have one fixed colour (an LED) – they can '
+        'stay on, light up briefly after power-on and when switched, or stay off.',
     'Vypínání kontrolek a podbarvení umí firmware KeyBoardLight – viz záložka „Záloha a firmware“.':
         'Turning off indicators and tinting need the KeyBoardLight firmware – see “Backup and firmware”.',
     'Nastavení uloženo do klávesnice': 'Settings saved to the keyboard',
@@ -762,9 +766,11 @@ EN = {
     'Vyberte firmware': 'Choose firmware',
     'Firmware (*.bin)': 'Firmware (*.bin)',
     'Klávesnice má tovární firmware: po potvrzení ji odpojte, držte Esc a znovu připojte kabel (přepínač na kabel). '
-    'POZOR: tím se smažou nastavení i kalibrace – před tím se zazálohují.':
+    'POZOR: tím se smaže část nastavení (mapa kláves, režimy, barvy…); kalibrace a profily spínačů zůstanou. '
+    'Všechno se předem zazálohuje a po nahrání jde vrátit.':
         'The keyboard has the factory firmware: after confirming, unplug it, hold Esc and plug the cable back in '
-        '(switch set to cable). WARNING: this erases the settings and calibration – they are backed up first.',
+        '(switch set to cable). WARNING: this erases part of the settings (key map, modes, colours…); the '
+        'calibration and switch profiles stay. Everything is backed up first and can be restored after flashing.',
     'Klávesnice se přepne do režimu nahrávání sama, nastavení zůstane. Nejdřív se zazálohuje.':
         'The keyboard switches to update mode by itself and keeps its settings. It is backed up first.',
     'Firmware nahrán': 'Firmware uploaded',
@@ -777,14 +783,23 @@ EN = {
     'Firmware jde nahrát jen kabelem: připojte klávesnici USB kabelem a přepínač dejte na kabel.':
         'Firmware can only be uploaded over the cable: connect the keyboard with a USB cable and set the switch to cable.',
     'KeyBoardLight (verze rozšíření {v})': 'KeyBoardLight (extension version {v})',
-    'Záloha obsahuje mapu kláves, makra, podsvícení, barvy kláves, HE profily a kalibraci; obnovit jde mapa kláves, '
-    'makra, podsvícení a barvy kláves. Nahrání firmwaru nejdřív zazálohuje celou paměť klávesnice a nastavení nesmaže '
-    '(s firmwarem KeyBoardLight se klávesnice přepne sama; s továrním firmwarem je třeba při připojení kabelu držet '
-    'Esc, což nastavení i kalibraci smaže).':
-        'A backup contains the key map, macros, lighting, key colours, HE profiles and calibration; the key map, '
-        'macros, lighting and key colours can be restored. Uploading firmware first backs up the whole keyboard memory '
-        'and keeps the settings (with the KeyBoardLight firmware the keyboard switches by itself; with the factory '
-        'firmware you have to hold Esc while plugging in the cable, which erases the settings and calibration).',
+    'Záloha obsahuje mapu kláves, makra, podsvícení, barvy kláves, profily spínačů a kalibraci; obnovit jde všechno '
+    'kromě kalibrace (ta patří konkrétním spínačům – když je potřeba, spusťte ji znovu na záložce Kalibrace). Nahrání '
+    'firmwaru nejdřív zazálohuje celou paměť klávesnice a nastavení nesmaže (s firmwarem KeyBoardLight se klávesnice '
+    'přepne sama; s továrním firmwarem je třeba při připojení kabelu držet Esc, což smaže část nastavení – kalibrace '
+    'a profily spínačů zůstanou a aplikace pak nabídne vrátit vše ze zálohy).':
+        'A backup contains the key map, macros, lighting, key colours, switch profiles and calibration; everything '
+        'except the calibration can be restored (it belongs to the individual switches – if needed, run it again on '
+        'the Calibration tab). Uploading firmware first backs up the whole keyboard memory and keeps the settings '
+        '(with the KeyBoardLight firmware the keyboard switches by itself; with the factory firmware you have to hold '
+        'Esc while plugging in the cable, which erases part of the settings – the calibration and switch profiles '
+        'stay, and the app then offers to restore everything from the backup).',
+    'profil spínačů {n}': 'switch profile {n}',
+    'křivka herního ovladače': 'game controller curve',
+    'režim herního ovladače': 'game controller mode',
+    'záloha profilu má jinou velikost ({a} B, klávesnice {b} B)':
+        'the profile in the backup has a different size ({a} B, keyboard {b} B)',
+    'ověření profilu {n} po obnově selhalo': 'verifying profile {n} after the restore failed',
     'Firmware {fw} – {kind}.': 'Firmware {fw} – {kind}.',
     'Původní paměť: {p}': 'Original memory: {p}',
     'Klávesnice Keychron je připojená přes Bluetooth – tím ale posílá jen stisky kláves, nastavovat ji jde jen '
@@ -799,4 +814,34 @@ EN = {
     'Baterie: {pct} % (změřeno naposledy bez kabelu)': 'Battery: {pct} % (last measured without the cable)',
     'Bluetooth – nastavení jen kabelem nebo 2,4 GHz': 'Bluetooth – settings only by cable or 2.4 GHz',
     'obnoveno: {what}': 'restored: {what}',
+    'aktivní profil spínačů': 'active switch profile',
+    'barevné zóny': 'colour zones',
+    'barva kontrolek Keychron': 'Keychron indicator colour',
+    'čtení tabulky barev selhalo': 'reading the colour table failed',
+    'jazyk': 'language',
+    'Klávesnice měla tovární firmware a při vstupu do režimu nahrávání (Esc) se její nastavení smazalo. Vrátit '
+    'všechno ze zálohy pořízené před nahráním?':
+        'The keyboard had the factory firmware, and entering the flashing mode (Esc) erased its settings. Restore '
+        'everything from the backup made before flashing?',
+    'mapa kláves v záloze má jiný rozměr': 'the key map in the backup has a different size',
+    'nastavení jazyka selhalo': 'setting the language failed',
+    'nastavení kontrolek a podbarvení': 'indicator and tint settings',
+    'nastavení typu barev kláves selhalo': 'setting the key colour type failed',
+    'Obnova ze zálohy selhala: {e}': 'Restoring from the backup failed: {e}',
+    'ověření barevných zón selhalo': 'verifying the colour zones failed',
+    'ověření tabulky barev selhalo': 'verifying the colour table failed',
+    'poškozená záloha: {e}': 'damaged backup: {e}',
+    'POZOR: makra se nevešla celá ({a} z {b} B)': 'WARNING: the macros did not fit completely ({a} of {b} B)',
+    'Původní nastavení bylo vráceno.': 'The original settings were put back.',
+    'režimy': 'modes',
+    'tabulka barev {n}': 'colour table {n}',
+    'typ barev kláves': 'key colour type',
+    'uspávání bez kabelu': 'sleep without the cable',
+    'Vrátit původní nastavení se nepodařilo ({e}).': 'Putting the original settings back failed ({e}).',
+    'záloha je z jiné klávesnice ({a})': 'the backup is from another keyboard ({a})',
+    'záloha má jiný počet LED': 'the backup has a different number of LEDs',
+    'záloha má jiný počet profilů spínačů': 'the backup has a different number of switch profiles',
+    'Záloha stavu před obnovou: {p}': 'Backup of the state before the restore: {p}',
+    'zápis barevných zón selhal': 'writing the colour zones failed',
+    'zápis tabulky barev selhal': 'writing the colour table failed',
 }

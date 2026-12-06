@@ -1,6 +1,6 @@
 # Maintainer: brbla
 pkgname=keyboardlight
-pkgver=0.2.0
+pkgver=0.3.0
 pkgrel=1
 pkgdesc="Linux configurator for Yenkee YKB 30 Odyssey, AULA WIN68 HE and Keychron K10 HE keyboards: lighting, per-key colours, remapping, macros, Hall-effect switches, profiles"
 arch=('any')

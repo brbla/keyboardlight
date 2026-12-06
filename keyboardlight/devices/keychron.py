@@ -296,7 +296,14 @@ class Keychron:
         for row in range(self.rows):
             line = []
             for col in range(self.cols):
-                r = self._kc(0xA9, 0x42, row, col)
+                for attempt in range(3):     # replies match on "A9 42" only – a late one may belong to another key
+                    r = self._kc(0xA9, 0x42, row, col)
+                    if r[2:4] == bytes([row, col]):
+                        break
+                    time.sleep(0.15)
+                    self._drain()
+                else:
+                    raise KeychronError(f'calibration read failed at {row},{col}')
                 line.append({'ok': r[4] == 0, 'zero': r[5] | (r[6] << 8), 'full': r[7] | (r[8] << 8),
                              'scale': struct.unpack('<f', r[9:13])[0]})
             out.append(line)
@@ -350,6 +357,20 @@ class Keychron:
             payload += list(m.to_bytes(3, 'little'))
         if self._kc(0xA9, 0x14, *payload)[2] != 0:
             raise KeychronError(_('nastavení spínačů odmítnuto'))
+        if keys is None and profile == self.he_profiles_info()['current']:
+            # the firmware stores a new global setting but refreshes no key (profile.c: only per-key writes call
+            # update_key_config) – re-send the keys that take anything from the profile (mode 0, or a 0 in act /
+            # sens / rls, analog_matrix.c update_key_config) with their own values, so the change applies right away
+            p = self.he_profile(profile)
+            groups: dict[tuple, list] = {}
+            for r in range(self.rows):
+                for c in range(self.cols):
+                    k = p['keys'][r][c]
+                    vals = (k['mode'], k['act'], k['sens'], k['rls'])
+                    if 0 in vals:
+                        groups.setdefault(vals, []).append((r, c))
+            for vals, rc in groups.items():
+                self.set_he_travel(profile, *vals, keys=rc)
 
     ADV_CLEAR, ADV_OKMC, ADV_GAMEPAD, ADV_TOGGLE = 0, 1, 2, 3
 
@@ -363,8 +384,12 @@ class Keychron:
         if self._kc(0xA9, 0x16, profile, k1[0], k1[1], k2[0], k2[1], index, kind)[2] != 0:
             raise KeychronError(_('nastavení SOCD odmítnuto'))
 
-    def set_he_profile_name(self, index: int, name: str) -> None:
-        raw = name.encode('utf-8')[:28]
+    def set_he_profile_name(self, index: int, name: str | bytes) -> None:
+        """At most 28 bytes; a str is cut on a character boundary (never in the middle of a UTF-8 sequence)."""
+        if isinstance(name, str):
+            raw = name.encode('utf-8')[:28].decode('utf-8', 'ignore').encode('utf-8')
+        else:
+            raw = bytes(name)[:28]
         if self._kc(0xA9, 0x13, index, len(raw), *raw)[2] != 0:
             raise KeychronError(_('přejmenování profilu selhalo'))
 
@@ -467,8 +492,43 @@ class Keychron:
     def save_rgb(self) -> None:
         self._kc(0xA8, 0x02)
 
+    def set_indicators(self, disable: int, hue: int, sat: int, val: int) -> None:
+        """Keychron's own Caps/Num… indicator colour (RAM until save_rgb)."""
+        self._kc(0xA8, 0x04, disable, hue, sat, val)
+
+    def set_per_key_type(self, kind: int) -> None:
+        if self._kc(0xA8, 0x08, kind)[2] != 0:
+            raise KeychronError(_('nastavení typu barev kláves selhalo'))
+
+    def write_mixed(self, mixed: dict) -> None:
+        """Colour zones (regions per LED) and their effect lists (RAM until save_rgb), verified by reading back."""
+        regions = list(mixed['regions'])
+        for start in range(0, len(regions), 28):
+            part = regions[start:start + 28]
+            if self._kc(0xA8, 0x0D, start, len(part), *part)[2] != 0:
+                raise KeychronError(_('zápis barevných zón selhal'))
+        for region, lst in enumerate(mixed['effects']):
+            for start in range(0, len(lst), 3):
+                part = lst[start:start + 3]
+                payload = []
+                for e in part:
+                    payload += [e['effect'], e['hue'], e['sat'], e['speed'], *struct.pack('<I', e['time'])]
+                if self._kc(0xA8, 0x0F, region, start, len(part), *payload)[2] != 0:
+                    raise KeychronError(_('zápis barevných zón selhal'))
+        if self.read_mixed() != mixed:
+            raise KeychronError(_('ověření barevných zón selhalo'))
+
+    def set_language(self, lang: int) -> None:
+        self._kc(0xA7, 0x04, lang)
+        if self._kc(0xA7, 0x03)[3] != lang:
+            raise KeychronError(_('nastavení jazyka selhalo'))
+
     # ---- KeyBoardLight firmware extensions (0xB0) ----------------------------------------------------
-    KBL_FLAGS = {'os_leds': 0x01, 'lock_leds': 0x02, 'caps_tint': 0x04, 'num_tint': 0x08, 'slot_key': 0x10}
+    # os_leds_brief (with os_leds off): the Win/Mac LED lights for 3 s after power-on / moving the switch –
+    # firmware with kbl_info()['caps'] & KBL_C_OS_LEDS_BRIEF; older firmware keeps the LEDs off
+    KBL_FLAGS = {'os_leds': 0x01, 'lock_leds': 0x02, 'caps_tint': 0x04, 'num_tint': 0x08, 'slot_key': 0x10,
+                 'os_leds_brief': 0x20}
+    KBL_C_OS_LEDS_BRIEF = 0x80
 
     def kbl_info(self) -> dict | None:
         """None = stock firmware (no KeyBoardLight extensions)."""
@@ -504,6 +564,31 @@ class Keychron:
         if any(new[k] != cur[k] for k in list(self.KBL_FLAGS) + ['caps_hsv', 'num_hsv']):
             raise KeychronError(_('ověření nastavení klávesnice selhalo'))
         return new
+
+    def set_kbl_flags_colors(self, settings: dict) -> dict:
+        """All of kbl_settings() except active_slot (that one changes with activate_slot)."""
+        return self.set_kbl_settings(**{k: settings[k] for k in (*self.KBL_FLAGS, 'caps_hsv', 'num_hsv')
+                                        if k in settings})
+
+    def read_color_set(self, table: int) -> list[tuple[int, int, int]]:
+        """Stored per-key colour table (0 = Keychron's own, 1.. = KeyBoardLight extra) – protocol 2."""
+        n, out = self.led_count(), []
+        for start in range(0, n, 9):
+            cnt = min(9, n - start)
+            r = self._kc(0xB0, 0x11, table, start, cnt)
+            if r[2] != 0:
+                raise KeychronError(_('čtení tabulky barev selhalo'))
+            out += [tuple(r[3 + 3 * i:6 + 3 * i]) for i in range(cnt)]
+        return out
+
+    def write_color_set(self, table: int, colors) -> None:
+        colors = [tuple(int(x) & 0xFF for x in c) for c in colors]
+        for start in range(0, len(colors), 9):
+            chunk = colors[start:start + 9]
+            if self._kc(0xB0, 0x12, table, start, len(chunk), *[x for c in chunk for x in c])[2] != 0:
+                raise KeychronError(_('zápis tabulky barev selhal'))
+        if self.read_color_set(table) != colors:
+            raise KeychronError(_('ověření tabulky barev selhalo'))
 
     def kbl_slot(self, i: int) -> dict:
         r = self._kc(0xB0, 0x04, i)
@@ -638,6 +723,96 @@ def parse_he_profile(raw: bytes, rows: int, cols: int, okmc: int = 20, socd: int
     return {'global': _key_cfg(raw[:4]), 'keys': keys, 'okmc': okmcs, 'socd': socds, 'name': name}
 
 
+AKM_DKS, AKM_GAMEPAD, AKM_TOGGLE = 3, 4, 5        # adv_mode values stored in analog_key_config_t
+GC_MAX, GC_BUTTON_MAX = 12, 45                     # game_controller_common.h: axis ids < 12, 12 unused, buttons 13–44
+OKMC_SLOT = 19
+
+
+def _okmc_offset(rows: int, cols: int, index: int) -> int:
+    return 4 + 4 * rows * cols + OKMC_SLOT * index
+
+
+def he_profile_effective(raw: bytes, rows: int, cols: int) -> dict:
+    """What of a raw analog_matrix_profile_t actually changes key behaviour – used to decide whether a profile
+    differs from a backup and to verify a restore. Leaves out DKS slots no key uses, adv_data of keys without an
+    advanced mode, name bytes past 28 (no command writes them) and the crc16 (never computed by the firmware)."""
+    p = parse_he_profile(raw, rows, cols)
+    g = p['global']
+    keys, slots = [], {}
+    for r in range(rows):
+        for c in range(cols):
+            k = p['keys'][r][c]
+            adv = k['adv']
+            data = k['adv_data'] if adv in (AKM_DKS, AKM_GAMEPAD) else 0
+            # what update_key_config (analog_matrix.c) keeps once the profile is active – anything else it clears
+            if not ((adv == AKM_DKS and data < 20) or (adv == AKM_GAMEPAD and data < GC_BUTTON_MAX and data != GC_MAX)
+                    or adv == AKM_TOGGLE):
+                adv, data = 0, 0
+            keys.append((k['mode'], k['act'], k['sens'], k['rls'], adv, data))
+            if k['adv'] == AKM_DKS:
+                o = _okmc_offset(rows, cols, data)
+                slots[data] = raw[o:o + OKMC_SLOT]
+    socd_at = _okmc_offset(rows, cols, 20)
+    socd = b''.join(raw[socd_at + 3 * i:socd_at + 3 * i + 3] if raw[socd_at + 3 * i + 2] else b'\0\0\0'
+                    for i in range(20))                 # type 0 = empty slot, the firmware zeroes it
+    return {'global': (g['mode'], g['act'], g['sens'], g['rls']), 'keys': keys, 'dks': slots,
+            'socd': socd, 'name': raw[socd_at + 60:socd_at + 60 + 28]}
+
+
+def restore_he_profile(dev: Keychron, index: int, raw: bytes) -> bool:
+    """Re-create a backed-up HE profile with the stock setters (no raw write exists): global setting, per-key
+    travel, advanced modes incl. complete DKS slots, SOCD pairs and name, then save and verify by reading back.
+    Returns False when the profile already matched. Works with the stock firmware too."""
+    rows, cols = dev.rows, dev.cols
+    size = dev.he_profiles_info()['size']
+    if len(raw) != size:
+        raise KeychronError(_('záloha profilu má jinou velikost ({a} B, klávesnice {b} B)').format(a=len(raw), b=size))
+    want = he_profile_effective(raw, rows, cols)
+    cur_raw = dev.read_he_profile_raw(index, size)
+    cur = he_profile_effective(cur_raw, rows, cols)
+    if cur == want:
+        return False
+    if want['global'] != cur['global'] and want['global'][0] in (1, 2):
+        dev.set_he_travel(index, *want['global'])
+    # per-key travel – all keys, grouped by identical values (this also refreshes every key of the active profile)
+    groups: dict[tuple, list] = {}
+    for i, k in enumerate(want['keys']):
+        groups.setdefault(k[:4], []).append(divmod(i, cols))
+    for vals, rc in groups.items():
+        dev.set_he_travel(index, *vals, keys=rc)
+    # advanced modes
+    for i, (k_want, k_cur) in enumerate(zip(want['keys'], cur['keys'])):
+        r, c = divmod(i, cols)
+        adv, data = k_want[4], k_want[5]
+        if adv == AKM_DKS:
+            slot = want['dks'][data]
+            if k_cur[4:] == (adv, data) and cur['dks'].get(data) == slot:
+                continue
+            t = int.from_bytes(slot[:3], 'little')
+            travel = [t & 0x3F, (t >> 6) & 0x3F, (t >> 12) & 0x3F, (t >> 18) & 0x3F]
+            dev.set_he_advance(index, dev.ADV_OKMC, r, c, data, (*travel, *slot[3:]))
+        elif k_cur[4:] == (adv, data):
+            continue
+        elif adv == AKM_GAMEPAD:
+            dev.set_he_advance(index, dev.ADV_GAMEPAD, r, c, data)
+        elif adv == AKM_TOGGLE:
+            dev.set_he_advance(index, dev.ADV_TOGGLE, r, c)
+        else:
+            dev.set_he_advance(index, dev.ADV_CLEAR, r, c)
+    # SOCD pairs
+    for i in range(20):
+        w = want['socd'][3 * i:3 * i + 3]
+        if w != cur['socd'][3 * i:3 * i + 3]:
+            k1, k2, kind = (w[0] & 0x7, w[0] >> 3), (w[1] & 0x7, w[1] >> 3), w[2]
+            dev.set_he_socd(index, i, k1, k2, kind)
+    if want['name'] != cur['name']:
+        dev.set_he_profile_name(index, want['name'].rstrip(b'\0'))
+    dev.save_he_profile(index)
+    if he_profile_effective(dev.read_he_profile_raw(index, size), rows, cols) != want:
+        raise KeychronError(_('ověření profilu {n} po obnově selhalo').format(n=index + 1))
+    return True
+
+
 def full_backup(dev: Keychron, out_path: str | None = None) -> str:
     """Read-only snapshot of everything we can read, as JSON (keymap, macros, lighting, HE profiles…)."""
     info = dev.info()
@@ -660,6 +835,18 @@ def full_backup(dev: Keychron, out_path: str | None = None) -> str:
         'calibration': dev.read_calibration(),
         'misc': dev.read_misc(),
     }
+    kbl = dev.kbl_info()
+    if kbl:                                      # KeyBoardLight firmware: modes, LED settings, colour tables
+        data['kbl'] = {
+            'info': kbl,
+            'settings': {k: (list(v) if isinstance(v, tuple) else v) for k, v in dev.kbl_settings().items()},
+            'slots': [dev.kbl_slot(i) for i in range(kbl['slots'])],
+        }
+        if kbl['caps'] & 0x40:
+            data['kbl']['yes_key'] = dev.yes_key()
+        if kbl['version'] >= 2:
+            data['kbl']['color_sets'] = [[list(c) for c in dev.read_color_set(t)]
+                                         for t in range(kbl['extra_sets'] + 1)]
     if out_path is None:
         out_path = os.path.join(BACKUP_DIR, f'k10he_{time.strftime("%Y%m%d_%H%M%S")}.json')
     os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
@@ -668,24 +855,114 @@ def full_backup(dev: Keychron, out_path: str | None = None) -> str:
     return out_path
 
 
+def check_backup(dev: Keychron, data: dict) -> None:
+    """Refuse a backup that does not fit this keyboard before anything is written."""
+    try:
+        if data.get('device') and data['device'] != f'{VID:04x}:{dev.pid:04x}':
+            raise KeychronError(_('záloha je z jiné klávesnice ({a})').format(a=data['device']))
+        if data.get('keymap'):
+            km = data['keymap']
+            if len(km) != dev.layer_count() or any(len(l) != dev.rows or any(len(r) != dev.cols for r in l)
+                                                   for l in km):
+                raise KeychronError(_('mapa kláves v záloze má jiný rozměr'))
+        n_led = dev.led_count() if any(k in data for k in ('per_key_colors', 'mixed', 'kbl')) else 0
+        if data.get('per_key_colors') and len(data['per_key_colors']) != n_led:
+            raise KeychronError(_('záloha má jiný počet LED'))
+        if data.get('mixed') and len(data['mixed']['regions']) != n_led:
+            raise KeychronError(_('záloha má jiný počet LED'))
+        if data.get('macros'):
+            bytes.fromhex(data['macros']['buffer'])
+        if data.get('he_profiles'):
+            hp = dev.he_profiles_info()
+            if len(data['he_profiles']) != hp['count']:
+                raise KeychronError(_('záloha má jiný počet profilů spínačů'))
+            for raw in data['he_profiles']:
+                if len(bytes.fromhex(raw)) != hp['size']:
+                    raise KeychronError(_('záloha profilu má jinou velikost ({a} B, klávesnice {b} B)').format(
+                        a=len(bytes.fromhex(raw)), b=hp['size']))
+        curve = (data.get('he_misc') or {}).get('curve')
+        if curve and len(bytes.fromhex(curve)) != 8:
+            raise KeychronError(_('neplatná křivka'))
+        k = data.get('kbl')
+        if k:
+            for table in k.get('color_sets') or []:
+                if len(table) != n_led:
+                    raise KeychronError(_('záloha má jiný počet LED'))
+    except (KeyError, TypeError, ValueError, IndexError) as e:
+        raise KeychronError(_('poškozená záloha: {e}').format(e=e)) from e
+
+
 def restore(dev: Keychron, path: str, only_via: bool = False) -> list[str]:
-    """Write back what differs from a full_backup() file: key map, macros, lighting, per-key colours.
-    HE profiles and calibration are not restorable this way (the firmware has no raw write for them).
+    """Write back everything that differs from a full_backup() file: key map, macros, KeyBoardLight settings,
+    modes and colour tables, lighting, colour zones, indicators, HE (switch) profiles incl. which one is active
+    (re-created with the stock setters, see restore_he_profile), game-controller curve and mode, language and
+    wireless sleep times. The whole file is checked against the keyboard first (check_backup).
+    Calibration is deliberately not restored: it belongs to the individual sensors/magnets and the firmware keeps
+    refining it (and reloads it from the external EEPROM itself) – run the calibration again instead.
     only_via: just the key map and macros – a firmware built on another day resets those two (QMK keeps a VIA
     "magic" derived from the build date), everything else survives a flash."""
     data = json.load(open(path, encoding='utf-8'))
-    done = []
     if only_via:
-        data = {k: data[k] for k in ('keymap', 'macros') if k in data}
+        data = {k: data[k] for k in ('keymap', 'macros', 'device') if k in data}
+    check_backup(dev, data)
+    done = []
     if data.get('keymap') and dev.read_keymap() != data['keymap']:
         dev.write_keymap(data['keymap'])
         done.append(_('mapa kláves'))
     if data.get('macros'):
         buf = bytes.fromhex(data['macros']['buffer'])
-        if dev.read_macros_raw()[1].rstrip(b'\0') != buf.rstrip(b'\0'):
+        size = len(dev.read_macros_raw()[1])
+        if dev.read_macros_raw()[1].rstrip(b'\0') != buf[:size].rstrip(b'\0'):
             dev.write_macros_raw(buf)
             done.append(_('makra'))
-    if data.get('per_key_colors'):
+        if len(buf.rstrip(b'\0')) > size:
+            done.append(_('POZOR: makra se nevešla celá ({a} z {b} B)').format(a=size, b=len(buf.rstrip(b'\0'))))
+    k = data.get('kbl')
+    kbl = dev.kbl_info() if k else None
+    if k and kbl:
+        cur = dev.kbl_settings()
+        want = {**k['settings'], 'caps_hsv': tuple(k['settings']['caps_hsv']),
+                'num_hsv': tuple(k['settings']['num_hsv'])}
+        if any(cur.get(n) != want.get(n) for n in (*dev.KBL_FLAGS, 'caps_hsv', 'num_hsv') if n in want):
+            dev.set_kbl_flags_colors(want)
+            done.append(_('nastavení kontrolek a podbarvení'))
+        slots_changed = False
+        for i, slot in enumerate(k.get('slots') or []):
+            slot = {**slot, 'hsv': tuple(slot['hsv'])}
+            if i < kbl['slots'] and dev.kbl_slot(i) != slot:
+                dev.set_kbl_slot(i, slot)
+                slots_changed = True
+        if slots_changed:
+            done.append(_('režimy'))
+        if 'yes_key' in k and kbl['caps'] & 0x40 and dev.yes_key() != k['yes_key']:
+            dev.set_yes_key(k['yes_key'])
+        if kbl['version'] >= 2:
+            for t, table in enumerate(k.get('color_sets') or []):
+                table = [tuple(c) for c in table]
+                if t <= kbl['extra_sets'] and dev.read_color_set(t) != table:
+                    dev.write_color_set(t, table)
+                    done.append(_('tabulka barev {n}').format(n=t + 1))
+        active = want.get('active_slot', 0xFF)
+        if active < kbl['slots'] and dev.kbl_settings()['active_slot'] != active:
+            dev.activate_slot(active)              # loads its colour table – before the colours below
+    rgb_dirty = False
+    if 'per_key_type' in data and dev.read_per_key_type() != data['per_key_type']:
+        dev.set_per_key_type(data['per_key_type'])
+        rgb_dirty = True
+        done.append(_('typ barev kláves'))
+    if data.get('indicators'):
+        w, c = data['indicators'], dev.read_indicators()
+        if (w['disable'], w['hue'], w['sat'], w['val']) != (c['disable'], c['hue'], c['sat'], c['val']):
+            dev.set_indicators(w['disable'], w['hue'], w['sat'], w['val'])
+            rgb_dirty = True
+            done.append(_('barva kontrolek Keychron'))
+    if data.get('mixed') and dev.read_mixed() != data['mixed']:
+        dev.write_mixed(data['mixed'])
+        rgb_dirty = True
+        done.append(_('barevné zóny'))
+    if rgb_dirty:
+        dev.save_rgb()
+    if data.get('per_key_colors') and not (k and kbl and kbl['version'] >= 2):   # protocol 2 restored the tables
         colors = [tuple(c) for c in data['per_key_colors']]
         if dev.read_per_key_colors() != colors:
             dev.write_per_key_colors(colors)
@@ -695,4 +972,34 @@ def restore(dev: Keychron, path: str, only_via: bool = False) -> list[str]:
         if want != cur:
             dev.set_via_lighting(**want)
             done.append(_('podsvícení'))
+    for i, raw in enumerate(data.get('he_profiles') or []):
+        if restore_he_profile(dev, i, bytes.fromhex(raw)):
+            done.append(_('profil spínačů {n}').format(n=i + 1))
+    misc = data.get('he_misc') or {}
+    if misc.get('curve'):
+        c = bytes.fromhex(misc['curve'])
+        pts = [(c[2 * i], c[2 * i + 1]) for i in range(4)]
+        if dev.gamepad_curve() != pts:
+            dev.set_gamepad_curve(pts)
+            done.append(_('křivka herního ovladače'))
+    if 'game_controller_mode' in misc and dev.game_controller_mode() != misc['game_controller_mode']:
+        dev.set_game_controller_mode(misc['game_controller_mode'])
+        done.append(_('režim herního ovladače'))
+    want_profile = (data.get('he_profiles_info') or {}).get('current')
+    if data.get('he_profiles') and want_profile is not None and dev.he_profiles_info()['current'] != want_profile:
+        dev.select_he_profile(want_profile)
+        done.append(_('aktivní profil spínačů'))
+    m = data.get('misc') or {}
+    if 'language' in m:
+        info = dev.info()
+        if info.misc_features & 0x02 and dev._kc(0xA7, 0x03)[3] != m['language']:
+            dev.set_language(m['language'])
+            done.append(_('jazyk'))
+    if m.get('wireless_lpm'):
+        r = bytes.fromhex(m['wireless_lpm'])
+        want_lpm = (r[1] | r[2] << 8, r[3] | r[4] << 8)
+        if dev.info().misc_features & dev.MISC_WIRELESS_LPM and want_lpm[0] >= 5 and want_lpm[1] >= 60 \
+                and dev.wireless_lpm() != want_lpm:
+            dev.set_wireless_lpm(*want_lpm)
+            done.append(_('uspávání bez kabelu'))
     return done
