@@ -53,6 +53,9 @@ Hotovo:
 - [x] 2026-12-06 (0.3.0): úplná obnova ze zálohy (vše kromě kalibrace: HE profily přes setterové příkazy, aktivní
       profil, zóny, kontrolky, režimy a tabulky barev KBL – protokol KBL 2 `0xB0 0x11/0x12`, jazyk, uspávání);
       záloha před obnovou + návrat při chybě; ověřeno na klávesnici (změna 7 oblastí → obnova → záloha shodná).
+- [x] 2026-12-06 (0.3.1): demo režim Keychronu bez klávesnice; makra píšou i Ě Ó Ď… (mrtvé klávesy, ověřeno na
+      klávesnici v KDE, prodleva jednou na znak); obaly v shellu bez aplikace spustí obyčejný příkaz; nabídka opravy
+      přístupu (udev) a doinstalování dfu-util; instalátor předem řekne, co udělá.
 - [x] 2026-12-06 firmware: oprava překryvu EEPROM (číslo profilu na bajtu 1 = začátek kalibrace) – vlastní bajt na
       konci kb datablocku, verze dat 0x34340104, jednorázová migrace (opraví bajt kalibrace z externí EEPROM).
       Ověřeno: profil 2 + poškozený bajt Esc → po nahrání profil 2 a kalibrace beze změny. Upstream PR zatím ne.
